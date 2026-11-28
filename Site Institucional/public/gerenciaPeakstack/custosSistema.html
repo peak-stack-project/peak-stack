@@ -46,12 +46,13 @@
                 <div class="texto_inicial">
                     <h3>Custos e Previsões</h3>
                 </div>
+                <button class="botao_relatorio" id="baixarRelatorio" type="button">Baixar relatório PDF</button>
             </header>
 
             <section class="resumo_cards" aria-label="Resumo dos custos">
                 <article class="resumo_card">
                     <span class="icone_resumo icone_azul" aria-hidden="true">▤</span>
-                    <div class="resumo_texto"><p>Custo Acumulado Estimado</p><strong id="custoAcumulado">—</strong><span id="mesCustos" class="indicador">EC2 + EBS · mês atual (UTC) · estimativa parcial</span></div>
+                    <div class="resumo_texto"><p>Custo Acumulado</p><strong id="custoAcumulado">—</strong><span id="mesCustos" class="indicador">EC2 + EBS · mês atual (UTC) · estimativa parcial</span></div>
                 </article>
                 <article class="resumo_card">
                     <span class="icone_resumo icone_amarelo" aria-hidden="true">↗</span>
@@ -119,8 +120,15 @@
                 <div class="tabela_wrap">
                     <table class="tabela_volumes">
                         <caption class="sr_only">Configuração dos volumes anexados à EC2 da PeakStack</caption>
-                        <thead><tr><th scope="col">Volume</th><th scope="col">Tipo</th><th scope="col">Capacidade (GiB)</th><th scope="col">IOPS</th><th scope="col">Throughput (MiB/s)</th><th scope="col">Estado</th></tr></thead>
-                        <tbody id="volumesEbs"><tr><td colspan="6">Sem dados disponíveis.</td></tr></tbody>
+                        <thead>
+                            <tr>
+                                <th scope="col">Volume</th>
+                                <th scope="col">Tipo</th>
+                                <th scope="col">Capacidade (GiB)</th>
+                                <th scope="col">Estado</th>
+                            </tr>
+                        </thead>
+                        <tbody id="volumesEbs"><tr><td colspan="4">Sem dados disponíveis.</td></tr></tbody>
                     </table>
                 </div>
             </section>

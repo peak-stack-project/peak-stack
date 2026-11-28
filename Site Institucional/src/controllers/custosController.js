@@ -1,6 +1,28 @@
+const { execFile } = require("node:child_process");
+const path = require("node:path");
 const model = require("../models/custos/custosModel");
 
-async function consultar(req, res) {
+function enviarRelatorio(res, custos) {
+    const arquivo = path.join(__dirname, "../../../Python/relatorio_custos.py");
+    const python = process.platform === "win32" ? "python" : "python3";
+    const processo = execFile(python, [arquivo], { encoding: "buffer", timeout: 10000 }, (erro, pdf) => {
+        if (erro) {
+            console.error("[Custos] Falha ao gerar PDF:", erro.message);
+            return res.status(503).json({ erro: "Não foi possível gerar o relatório PDF." });
+        }
+        return res.set("Cache-Control", "no-store")
+            .attachment(`relatorio-custos-${custos.mes}.pdf`).send(pdf);
+    });
+    processo.stdin.on("error", erro => console.error("[Custos] Falha ao enviar dados ao gerador:", erro.code));
+    processo.stdin.end(JSON.stringify(custos));
+}
+
+function baixarRelatorio(req, res) {
+    return consultar(req, res, true);
+}
+
+async function consultar(req, res, pdf = false) {
+    const baixarPdf = pdf === true;
     try {
         const empresas = await model.empresasPeakstack();
         if (empresas.length !== 1) {
@@ -9,10 +31,19 @@ async function consultar(req, res) {
 
         const empresa = empresas[0].id;
         const instanciasEc2 = await model.listarInstanciasEc2(empresa);
-        if (!instanciasEc2.length) return res.json({ estado: "aguardando", mensagem: "Aguardando registros do Captura_EC2 no banco." });
+        if (!instanciasEc2.length) {
+            const mensagem = "Aguardando registros do Captura_EC2 no banco.";
+            return baixarPdf ? res.status(409).json({ erro: mensagem }) : res.json({ estado: "aguardando", mensagem });
+        }
         if (instanciasEc2.length > 1) return res.status(409).json({ erro: "O painel espera uma única EC2 registrada para a PeakStack." });
 
         const instanciaEc2 = instanciasEc2[0];
+
+        if (baixarPdf) {
+            const custos = await model.obterPainel(empresa, instanciaEc2);
+            if (!custos.mes) return res.status(503).json({ erro: custos.mensagem });
+            return enviarRelatorio(res, custos);
+        }
 
         const [capturas, periodos, leituras] = await Promise.all([
             model.ultimaCaptura(empresa, instanciaEc2),
@@ -59,4 +90,4 @@ async function consultar(req, res) {
     }
 }
 
-module.exports = { consultar };
+module.exports = { consultar, baixarRelatorio };
