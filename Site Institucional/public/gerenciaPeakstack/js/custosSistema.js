@@ -22,7 +22,9 @@ function moeda(valor) {
     return formatoMoeda.format(Number(valor));
 }
 function duracao(valor) {
-    const horas = Math.max(0, Math.floor((Number(valor) || 0) / 3600));
+    const segundos = Math.max(0, Number(valor) || 0);
+    if (segundos > 0 && segundos < 3600) return 'Menos de 1 h';
+    const horas = Math.floor(segundos / 3600);
     const dias = Math.floor(horas / 24);
     return `${dias} ${dias === 1 ? 'dia' : 'dias'} e ${horas % 24} h`;
 }
