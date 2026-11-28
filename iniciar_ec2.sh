@@ -63,8 +63,8 @@ iniciar_java() {
 
 echo "=== Inicializador PeakStack ==="
 REPOSITORIO="$REPOSITORIO_PADRAO"
-perguntar VERSAO_BANCO "Versão da imagem do banco" "v8"
-perguntar VERSAO_SITE "Versão da imagem do site" "v9"
+perguntar VERSAO_BANCO "Versão da imagem do banco" "v10"
+perguntar VERSAO_SITE "Versão da imagem do site" "v10"
 validar_versao "$VERSAO_BANCO"
 validar_versao "$VERSAO_SITE"
 
@@ -92,7 +92,6 @@ perguntar DB_HOST "Host do MySQL para Python e Java" "127.0.0.1"
 perguntar DB_PORT "Porta do MySQL" "3306"
 perguntar DB_NAME "Nome do banco" "db_peakstack"
 perguntar MAC_ADDRESS "MAC cadastrado da EC2" ""
-perguntar EC2_IMDS_URL "URL IMDS da EC2" "http://169.254.169.254/latest"
 perguntar SLACK_BOT_TOKEN "Token do bot Slack" "" sim
 
 [[ -n "$MAC_ADDRESS" ]] || { echo "MAC_ADDRESS é obrigatório."; exit 1; }
@@ -106,7 +105,7 @@ perguntar SLACK_BOT_TOKEN "Token do bot Slack" "" sim
     salvar_linha_env DB_PORT "$DB_PORT"
     salvar_linha_env DB_NAME "$DB_NAME"
     salvar_linha_env MAC_ADDRESS "$MAC_ADDRESS"
-    salvar_linha_env EC2_IMDS_URL "$EC2_IMDS_URL"
+    salvar_linha_env EC2_IMDS_URL "http://169.254.169.254/latest"
     salvar_linha_env SLACK_BOT_TOKEN "$SLACK_BOT_TOKEN"
 } > Python/.env
 

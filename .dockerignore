@@ -1,0 +1,12 @@
+**
+!Site Institucional/
+!Site Institucional/Dockerfile
+!Site Institucional/package*.json
+!Site Institucional/app.js
+!Site Institucional/public/
+!Site Institucional/public/**
+!Site Institucional/src/
+!Site Institucional/src/**
+!Python/
+!Python/relatorio_custos.py
+**/.env*
