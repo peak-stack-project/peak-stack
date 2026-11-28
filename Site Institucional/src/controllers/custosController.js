@@ -2,7 +2,7 @@ const { execFile } = require("node:child_process");
 const path = require("node:path");
 const model = require("../models/custos/custosModel");
 
-function enviarRelatorio(res, custos) {
+function enviarRelatorio(res, dados) {
     const arquivo = path.join(__dirname, "../../../Python/relatorio_custos.py");
     const python = process.platform === "win32" ? "python" : "python3";
     const processo = execFile(python, [arquivo], { encoding: "buffer", timeout: 10000 }, (erro, pdf) => {
@@ -11,10 +11,10 @@ function enviarRelatorio(res, custos) {
             return res.status(503).json({ erro: "Não foi possível gerar o relatório PDF." });
         }
         return res.set("Cache-Control", "no-store")
-            .attachment(`relatorio-custos-${custos.mes}.pdf`).send(pdf);
+            .attachment(`relatorio-custos-${dados.custos.mes}.pdf`).send(pdf);
     });
     processo.stdin.on("error", erro => console.error("[Custos] Falha ao enviar dados ao gerador:", erro.code));
-    processo.stdin.end(JSON.stringify(custos));
+    processo.stdin.end(JSON.stringify(dados));
 }
 
 function baixarRelatorio(req, res) {
@@ -39,19 +39,16 @@ async function consultar(req, res, pdf = false) {
 
         const instanciaEc2 = instanciasEc2[0];
 
-        if (baixarPdf) {
-            const custos = await model.obterPainel(empresa, instanciaEc2);
-            if (!custos.mes) return res.status(503).json({ erro: custos.mensagem });
-            return enviarRelatorio(res, custos);
-        }
-
         const [capturas, periodos, leituras] = await Promise.all([
             model.ultimaCaptura(empresa, instanciaEc2),
             model.periodo(empresa, instanciaEc2),
             model.metricas(empresa, instanciaEc2.fk_maquina)
         ]);
         
-        if (!capturas.length) return res.json({ estado: "aguardando", mensagem: "Aguardando captura da EC2." });
+        if (!capturas.length) {
+            const mensagem = "Aguardando captura da EC2.";
+            return baixarPdf ? res.status(409).json({ erro: mensagem }) : res.json({ estado: "aguardando", mensagem });
+        }
         
         const linha = capturas[0];
         const dados = typeof linha.dados === "string" ? JSON.parse(linha.dados) : linha.dados;
@@ -73,7 +70,7 @@ async function consultar(req, res, pdf = false) {
         const idade = Date.now() - Date.parse(linha.capturado_em);
         const idadeInventario = Date.now() - Date.parse(linha.inventario_consultado_em);
         const custos = await model.obterPainel(empresa, instanciaEc2);
-        return res.json({
+        const painel = {
             estado: "disponivel", atualizado_em: new Date().toISOString(),
             maquina: { id: instanciaEc2.fk_maquina, nome: linha.maquina },
             identidade: dados.identidade, inventario: dados.inventario ?? null,
@@ -83,7 +80,12 @@ async function consultar(req, res, pdf = false) {
             capturado_em: linha.capturado_em,
             captura_desatualizada: !Number.isFinite(idade) || idade > 60000 || idade < -5000,
             periodo: periodos[0], metricas, custos
-        });
+        };
+        if (baixarPdf) {
+            if (!custos.mes) return res.status(503).json({ erro: custos.mensagem });
+            return enviarRelatorio(res, painel);
+        }
+        return res.json(painel);
     } catch (erro) {
         console.error("[Custos] Falha na leitura do banco:", erro.code || erro.message);
         return res.status(503).json({ erro: "Não foi possível carregar as capturas. Verifique a conexão e a tabela ec2_captura no banco usado pelo Node." });
