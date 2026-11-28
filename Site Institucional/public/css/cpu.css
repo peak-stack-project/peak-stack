@@ -93,3 +93,29 @@
 .kpis_monitoramento + .graficos_dashboard + .graficos_dashboard {
     flex: 1 1 0;
 }
+
+.cabecalho_dashboard {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.seletor_maquina {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--cor-texto-suave);
+}
+
+.seletor_maquina select {
+    min-width: 180px;
+    padding: 6px 10px;
+    font-size: 12px;
+    color: var(--cor-texto);
+    background: #fff;
+    border: 1px solid var(--cor-borda);
+    border-radius: 8px;
+}

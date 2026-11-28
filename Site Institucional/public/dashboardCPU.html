@@ -55,6 +55,11 @@
                     <h1>Monitoramento de CPU</h1>
                     <p>Acompanhamento e análise preditiva do uso de CPU.</p>
                 </div>
+
+                <div class="seletor_maquina">
+                    <label for="selectMaquina">Servidor:</label>
+                    <select id="selectMaquina"></select>
+                </div>
             </header>
 
             <section class="kpis_monitoramento">
@@ -149,6 +154,8 @@
 <script>
     const btnDrop = document.getElementById("btn_drop_dash");
     const submenu = document.getElementById("submenu_dash");
+    const fkEmpresa = sessionStorage.FKEMPRESA_USUARIO;
+    console.log(fkEmpresa);
 
 
     btnDrop.addEventListener("click", () => {
@@ -156,36 +163,57 @@
         btnDrop.classList.toggle("aberto", abriu);
         btnDrop.setAttribute("aria-expanded", abriu);
     });
-    function gerarDadosMock() {
-        const porHora = {};
-        for (let h = 0; h < 24; h++) {
-            // base de uso varia conforme a hora, só para ficar realista
-            const base = 25 + 35 * Math.sin(((h - 6) / 24) * 2 * Math.PI) ** 2;
-            const valores = [];
-            for (let dia = 0; dia < 30; dia++) {
-                for (let k = 0; k < 4; k++) { // 4 leituras por hora por dia
-                    let v = base + (Math.random() - 0.5) * 20;
-                    if (Math.random() < 0.03) v += 25; // alguns outliers
-                    valores.push(Math.max(0, Math.min(100, +v.toFixed(1))));
-                }
-            }
-            porHora[h] = valores;
-        }
-        return porHora;
-    }
-
-    const dadosPorHora = gerarDadosMock();
+    let idMaquina = null;
 
     function formatarHora(h) {
         return String(h % 24).padStart(2, '0') + 'h';
     }
 
-    function desenharBoxplot(horaInicial) {
+    async function carregarMaquinas() {
+        const select = document.getElementById('selectMaquina');
+
+        try {
+            const resposta = await fetch(`/maquinas/listarMaquinas/${fkEmpresa}`);
+            if (!resposta.ok) throw new Error('Erro ' + resposta.status);
+            const maquinas = await resposta.json();
+
+            if (maquinas.length === 0) {
+                select.innerHTML = '<option value="">Nenhuma máquina</option>';
+                idMaquina = null;
+                desenharBoxplot(Number(document.getElementById('selectFaixa').value));
+                return;
+            }
+
+            select.innerHTML = maquinas
+                .map(m => `<option value="${m.id}">${m.nome}</option>`)
+                .join('');
+
+            idMaquina = Number(select.value);
+            desenharBoxplot(Number(document.getElementById('selectFaixa').value));
+        } catch (erro) {
+            console.error('Falha ao carregar máquinas:', erro);
+            select.innerHTML = '<option value="">Erro ao carregar</option>';
+        }
+    }
+
+    async function desenharBoxplot(horaInicial) {
+        let dadosPorHora = {};
+
+        if (idMaquina) {
+            try {
+                const resposta = await fetch(`/cpu/boxplot/${fkEmpresa}/${idMaquina}/${horaInicial}`);
+                if (!resposta.ok) throw new Error('Erro ' + resposta.status);
+                dadosPorHora = await resposta.json();
+            } catch (erro) {
+                console.error('Falha ao carregar dados do boxplot:', erro);
+            }
+        }
+
         const traces = [];
         for (let i = 0; i < 6; i++) {
             const h = horaInicial + i;
             traces.push({
-                y: dadosPorHora[h],
+                y: dadosPorHora[h] || [],
                 type: 'box',
                 name: formatarHora(h) + ' - ' + formatarHora(h + 1),
                 boxpoints: 'outliers',
@@ -198,19 +226,26 @@
         const layout = {
             autosize: true,
             yaxis: { title: { text: 'CPU (%)', font: { size: 11 } }, range: [0, 105], tickfont: { size: 10 } },
-            xaxis: { tickfont: { size: 10 } },
+            xaxis: { tickfont: { size: 10 }, automargin: true },
             showlegend: false,
-            margin: { t: 8, b: 28, l: 44, r: 10 },
+            margin: { t: 8, b: 36, l: 44, r: 10 },
             paper_bgcolor: 'rgba(0,0,0,0)',
             plot_bgcolor: 'rgba(0,0,0,0)',
             font: { family: 'Inter, Arial, sans-serif' }
         };
 
-        Plotly.newPlot('Boxplot', traces, layout, { responsive: true, displayModeBar: false });
+        Plotly.react('Boxplot', traces, layout, { responsive: true, displayModeBar: false });
     }
 
     document.getElementById('selectFaixa').addEventListener('change', (e) => {
         desenharBoxplot(Number(e.target.value));
     });
-    desenharBoxplot(0);
+
+    document.getElementById('selectMaquina').addEventListener('change', (e) => {
+        idMaquina = Number(e.target.value);
+        desenharBoxplot(Number(document.getElementById('selectFaixa').value));
+    });
+
+    carregarMaquinas();
+    window.addEventListener('load', () => Plotly.Plots.resize('Boxplot'));
 </script>
