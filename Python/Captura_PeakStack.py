@@ -1,8 +1,10 @@
+import psutil
 import mysql.connector
 from rich import print
 import time as t
 from datetime import datetime
 import importlib
+import socket
 import os
 from pathlib import Path
 from dotenv import load_dotenv
@@ -20,7 +22,7 @@ def variavel_obrigatoria(nome):
 
 INTERVALO = 10
 
-BIBLIOTECAS_PERMITIDAS = {"psutil"}
+BIBLIOTECAS_PERMITIDAS = {"psutil", "socket"}
 
 BYTES = {"B": 1, "KB": 1024, "MB": 1024**2, "GB": 1024**3, "TB": 1024**4}
 
@@ -32,7 +34,16 @@ LIMITES_PADRAO = {
     "disco":            ("maior", 60, 71, "%"),
     "memória restante": ("menor", 40, 15, "%"),
     "pacotes perdidos": ("maior", 50, 500, None),
+    "rede":             ("maior", 100, 200, "ms"),   # latência; só vale para Rede em ms
 }
+
+# Velocidade de rede: guarda o contador da captura anterior de cada componente
+# (codigo no banco: 'delta bytes_recv (Mbps)' ou 'delta bytes_sent (Mbps)')
+contador_anterior = {}
+
+# Latência da rede: quantas conexões TCP por captura e quanto esperar cada uma
+LATENCIA_TENTATIVAS = 3
+LATENCIA_TIMEOUT = 1  # segundos
 
 DB = dict(
     user=variavel_obrigatoria("DB_USER"),
@@ -50,6 +61,64 @@ slack_client = WebClient(token=SLACK_TOKEN)
 
 INTERVALO_ALERTAS_SEGUNDOS = 10 
 ultimo_alerta = {}
+
+conexoes_anteriores = set()
+portas_anteriores = set()
+rede_anterior = None
+tempo_anterior = None
+
+
+def coletar_conexoes():
+    global conexoes_anteriores, portas_anteriores, rede_anterior, tempo_anterior
+
+    conexoes = psutil.net_connections(kind="inet")
+
+    estados = {}
+    portas = set()
+    atuais = set()
+
+    for c in conexoes:
+        estados[c.status] = estados.get(c.status, 0) + 1
+        if c.status == "LISTEN":
+            portas.add(c.laddr.port)
+        if c.raddr:
+            atuais.add((c.laddr.ip, c.laddr.port, c.raddr.ip, c.raddr.port))
+
+    primeiro_ciclo = rede_anterior is None
+    agora_t = t.monotonic()
+    rede = psutil.net_io_counters()
+
+    download = 0.0
+    upload = 0.0
+    novas_conexoes = 0
+    portas_novas = 0
+
+    if not primeiro_ciclo:
+        segundos = max(agora_t - tempo_anterior, 0.001)
+        download = max(0.0, (rede.bytes_recv - rede_anterior.bytes_recv) * 8 / 1_000_000 / segundos)
+        upload = max(0.0, (rede.bytes_sent - rede_anterior.bytes_sent) * 8 / 1_000_000 / segundos)
+        novas_conexoes = len(atuais - conexoes_anteriores)
+        portas_novas = len(portas - portas_anteriores)
+
+    conexoes_anteriores = atuais
+    portas_anteriores = portas
+    rede_anterior = rede
+    tempo_anterior = agora_t
+
+    return {
+        "total": len(conexoes),
+        "established": estados.get("ESTABLISHED", 0),
+        "time_wait": estados.get("TIME_WAIT", 0),
+        "close_wait": estados.get("CLOSE_WAIT", 0),
+        "syn_recv": estados.get("SYN_RECV", 0),
+        "novas_conexoes": novas_conexoes,
+        "portas_abertas": len(portas),
+        "portas_novas": portas_novas,
+        "download_mbps": round(download, 2),
+        "upload_mbps": round(upload, 2),
+        "erros": rede.errin + rede.errout,
+        "descartados": rede.dropin + rede.dropout,
+    }
 
 
 
@@ -74,6 +143,37 @@ SQL_COMPONENTES = """
 def identificar_tipo(tipo, nome):
     """Usa o tipo cadastrado em configuracao_comp (CPU, RAM, Disco...); se vier vazio, tenta o nome."""
     return (tipo or nome or "").strip().lower()
+
+
+def medir_latencia(codigo):
+    """Latência em ms: média do tempo para abrir uma conexão TCP com 'host:porta' (ex.: 8.8.8.8:53).
+    Usamos TCP em vez de ping (ICMP) porque o ping precisa de permissão de administrador."""
+    host, porta = codigo.strip().rsplit(":", 1)
+    tempos = []
+    for _ in range(LATENCIA_TENTATIVAS):
+        inicio = t.perf_counter()
+        try:
+            with socket.create_connection((host, int(porta)), timeout=LATENCIA_TIMEOUT):
+                tempos.append((t.perf_counter() - inicio) * 1000)
+        except OSError:
+            pass  # tentativa perdida (timeout / sem rede)
+    if not tempos:
+        raise ConnectionError(f"sem resposta de {host}:{porta}")
+    return sum(tempos) / len(tempos)
+
+
+def medir_velocidade(cm_id, codigo, psutil):
+    """Mbps = (bytes agora - bytes na captura anterior) * 8 / segundos / 1.000.000.
+    Na primeira captura ainda não tem com o que comparar, então devolve None (não grava)."""
+    contador = codigo.split()[1]  # 'bytes_recv' ou 'bytes_sent'
+    agora_bytes = getattr(psutil.net_io_counters(), contador)
+    agora_seg = t.monotonic()
+
+    anterior = contador_anterior.get(cm_id)
+    contador_anterior[cm_id] = (agora_bytes, agora_seg)
+    if anterior is None or agora_seg <= anterior[1] or agora_bytes < anterior[0]:
+        return None
+    return (agora_bytes - anterior[0]) * 8 / (agora_seg - anterior[1]) / 1_000_000
 
 
 def nivel_padrao(tipo, valor, unidade):
@@ -183,15 +283,30 @@ def capturar():
         agora = datetime.now()
         leituras = []
         print(f"\n[blue]{agora:%H:%M:%S}[/blue]  máquina [bold]{mac}[/bold]")
+        resumo_rede = coletar_conexoes() if any(c["biblioteca"] == "interno" for c in componentes) else None
 
         for c in componentes:
             try:
-                if c["biblioteca"] not in BIBLIOTECAS_PERMITIDAS:
-                    raise ValueError(f"biblioteca '{c['biblioteca']}' não permitida")
+                if c["biblioteca"] == "interno":
+                    bruto = resumo_rede[c["codigo"]]
+                else:
+                    if c["biblioteca"] not in BIBLIOTECAS_PERMITIDAS:
+                        raise ValueError(f"biblioteca '{c['biblioteca']}' não permitida")
 
-                modulo = importlib.import_module(c["biblioteca"])
-                espaco = {**vars(modulo), modulo.__name__: modulo}
-                bruto = eval(c["codigo"], {"__builtins__": {}}, espaco)
+<<<<<<< Updated upstream
+=======
+                if c["biblioteca"] == "socket":
+                    bruto = medir_latencia(c["codigo"])
+                elif c["codigo"].strip().startswith("delta "):
+                    bruto = medir_velocidade(c["cm_id"], c["codigo"].strip(), importlib.import_module("psutil"))
+                    if bruto is None:
+                        print(f"{c['nome']}: [dim]aguardando a 2ª captura para calcular a velocidade[/dim]")
+                        continue
+                else:
+>>>>>>> Stashed changes
+                    modulo = importlib.import_module(c["biblioteca"])
+                    espaco = {**vars(modulo), modulo.__name__: modulo}
+                    bruto = eval(c["codigo"], {"__builtins__": {}}, espaco)
 
                 unidade = (c["unidade_medida"] or "").strip()
                 valor = round(float(bruto) / BYTES.get(unidade.upper(), 1), 2)
@@ -203,6 +318,8 @@ def capturar():
                 leituras.append((valor, agora, c["cm_id"], nivel, c["nome"], unidade))
                 print(f"{c['nome']}: [bold {cor}]{valor} {unidade}[/bold {cor}] ({situacao})")
 
+            except Exception as erro:
+                print(f"[red]Falha ao capturar '{c['nome']}': {erro}[/red]")
             except Exception as erro:
                 print(f"[red]Falha ao capturar '{c['nome']}': {erro}[/red]")
 
