@@ -1,5 +1,39 @@
 var mysql = require("mysql2");
 var database = require("../database/config")
 
+function buscarDadosBoxplot(fkEmpresa, idMaquina, horaInicial) {
+    var horas = [];
+    for (var i = 0; i < 6; i++) {
+        horas.push(horaInicial + i);
+    }
+
+    var instrucao = `
+        SELECT
+            HOUR(l.dt_hr_leitura) AS hora,
+            l.valor
+        FROM leitura l
+        INNER JOIN config_maq cm
+            ON cm.id = l.fk_config_maq
+        INNER JOIN maquina m
+            ON m.id = cm.fk_maquina
+        INNER JOIN componentes c
+            ON c.id = cm.fk_componentes
+        INNER JOIN configuracao_comp cc
+            ON cc.id = c.fk_configuracao_comp
+        WHERE m.id = ${idMaquina}
+          AND m.fk_empresa = ${fkEmpresa}
+          AND cm.status_config = 'Ativo'
+          AND cc.tipo = 'CPU'
+          AND cc.unidade_medida = '%'
+          AND HOUR(l.dt_hr_leitura) IN (${horas.join(", ")})
+          AND l.dt_hr_leitura >= NOW() - INTERVAL 30 DAY
+        ORDER BY hora, l.dt_hr_leitura;
+    `;
+
+    console.log("Executando a instrução SQL: \n" + instrucao);
+    return database.executar(instrucao);
+}
+
 module.exports = {
+buscarDadosBoxplot
 };
