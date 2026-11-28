@@ -10,140 +10,242 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="./js/sessao.js" defer></script>
     <link rel="stylesheet" href="./css/dashboard.css">
+    <link rel="stylesheet" href="css/cpu.css">
+    <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
 </head>
+
 <body>
-       <div class="corpo_dashboard">
+    <div class="corpo_dashboard">
         <aside class="menu_lateral">
-        <a class="marca marca_lateral">
-            <img class="marca_icone" src="./assets/Design sem nome.png" alt="" />
-            <span>PeakStack</span>
-        </a>
-        <div class="menu_grupo">
-            <span class="menu_rotulo">Menu</span>
-            <div class="menu_item_drop">
-                 <a href="./dashboardCPU.html" class="ativo dropbtn">CPU</a>
-                <button type="button" class="menu_drop_botao" id="btn_drop_dash" aria-expanded="false"
-                    aria-controls="submenu_dash" aria-label="Mostrar outras dashboards">▾</button>
+            <a class="marca marca_lateral">
+                <img class="marca_icone" src="./assets/Design sem nome.png" alt="" />
+                <span>PeakStack</span>
+            </a>
+            <div class="menu_grupo">
+                <span class="menu_rotulo">Menu</span>
+                <div class="menu_item_drop">
+                    <a href="./dashboardCPU.html" class="ativo dropbtn">CPU</a>
+                    <button type="button" class="menu_drop_botao" id="btn_drop_dash" aria-expanded="false"
+                        aria-controls="submenu_dash" aria-label="Mostrar outras dashboards">▾</button>
+                </div>
+                <div class="menu_submenu" id="submenu_dash">
+                    <a href="./dashboard_visao_geral.html">Visão geral</a>
+                    <a href="./dashboardRAM.html">RAM</a>
+                    <a href="./dashboard_disco.html">Disco</a>
+                </div>
+                <a href="./alertas.html">Alertas</a>
+                <a href="./máquinas.html" id="tela_maquinas">Máquinas</a>
+                <a href="./cadastro_usuarios.html" id="tela_usuarios">Usuários</a>
             </div>
-            <div class="menu_submenu" id="submenu_dash">
-                 <a href="./dashboard_visao_geral.html">Visão geral</a>
-                <a href="./dashboardRAM.html">RAM</a>
-                <a href="./dashboard_disco.html">Disco</a>
-            </div>
-            <a href="./alertas.html">Alertas</a>
-            <a href="./máquinas.html" id="tela_maquinas">Máquinas</a>
-            <a href="./cadastro_usuarios.html" id="tela_usuarios">Usuários</a>
-            <a href="https://sptech-team-nk7ofb6h.atlassian.net/servicedesk/customer/portal/1" >Chamado</a>
-        </div>
-        <div class="menu_lateral_rodape">
-            <span class="menu_grupo">
-                <a href="./index.html">Sair</a>
-            </span>
-            <!-- <button id="btn_logout" class="botao botao_lateral" onclick="limparSessao()">
+            <div class="menu_lateral_rodape">
+                <span class="menu_grupo">
+                    <a href="./index.html">Sair</a>
+                </span>
+                <!-- <button id="btn_logout" class="botao botao_lateral" onclick="limparSessao()">
                 Sair
             </button> -->
-        </div>
-    </aside>
-
-<main class="conteudo_dashboard">
-
-    <header class="cabecalho_dashboard">
-        <div>
-            <span class="etiqueta">PeakStack</span>
-            <h1>Monitoramento de CPU</h1>
-            <p>Acompanhamento e análise preditiva do uso de CPU.</p>
-        </div>
-    </header>
-
-    <section class="kpis_monitoramento">
-
-        <div class="kpi_card">
-            <div class="kpi_icone">
-                <i class="fa-solid fa-chart-line"></i>
             </div>
-            <div>
-                <p>Faixa horária mais estável</p>
-                <h2 id="kpi_estabilidade">--</h2>
-                <span>Menor variação de CPU nos últimos 30 dias</span>
-            </div>
-        </div>
+        </aside>
 
-        <div class="kpi_card">
-            <div class="kpi_icone">
-                <i class="fa-solid fa-arrow-trend-up"></i>
-            </div>
-            <div>
-                <p>Horário de maior pico registrado</p>
-                <h2 id="kpi_maior_pico">--</h2>
-                <span>Maior utilização registrada nos últimos 30 dias</span>
-            </div>
-        </div>
+        <main class="conteudo_dashboard">
 
-        <div class="kpi_card">
-            <div class="kpi_icone">
-                <i class="fa-solid fa-clock"></i>
-            </div>
-            <div>
-                <p>Próximo pico previsto</p>
-                <h2 id="kpi_proximo_pico">--</h2>
-                <span>Horário com maior utilização prevista</span>
-            </div>
-        </div>
+            <header class="cabecalho_dashboard">
+                <div>
+                    <span class="etiqueta">PeakStack</span>
+                    <h1>Monitoramento de CPU</h1>
+                    <p>Acompanhamento e análise preditiva do uso de CPU.</p>
+                </div>
 
-        <div class="kpi_card">
-            <div class="kpi_icone">
-                <i class="fa-solid fa-triangle-exclamation"></i>
-            </div>
-            <div>
-                <p>Faixa horária de maior risco</p>
-                <h2 id="kpi_maior_risco">--</h2>
-                <span>Período com maior risco de sobrecarga</span>
-            </div>
-        </div>
+                <div class="seletor_maquina">
+                    <label for="selectMaquina">Servidor:</label>
+                    <select id="selectMaquina"></select>
+                </div>
+            </header>
 
-    </section>
+            <section class="kpis_monitoramento">
 
-    <section class="graficos_dashboard">
+                <div class="kpi_card">
+                    <div class="kpi_icone">
+                        <i class="fa-solid fa-chart-line"></i>
+                    </div>
+                    <div>
+                        <p>Faixa horária mais estável</p>
+                        <h2 id="kpi_estabilidade">--</h2>
+                        <span>Menor variação de CPU nos últimos 30 dias</span>
+                    </div>
+                </div>
 
-        <div class="grafico_monitoramento">
-            <h2>Variação do uso de CPU por horário</h2>
-            <canvas id="graficoBoxplotCPU"></canvas>
-        </div>
+                <div class="kpi_card">
+                    <div class="kpi_icone">
+                        <i class="fa-solid fa-arrow-trend-up"></i>
+                    </div>
+                    <div>
+                        <p>Horário de maior pico registrado</p>
+                        <h2 id="kpi_maior_pico">--</h2>
+                        <span>Maior utilização registrada nos últimos 30 dias</span>
+                    </div>
+                </div>
 
-        <div class="grafico_monitoramento">
-            <h2>Previsão de utilização da CPU</h2>
-            <canvas id="graficoPrevisaoCPU"></canvas>
-        </div>
+                <div class="kpi_card">
+                    <div class="kpi_icone">
+                        <i class="fa-solid fa-clock"></i>
+                    </div>
+                    <div>
+                        <p>Próximo pico previsto</p>
+                        <h2 id="kpi_proximo_pico">--</h2>
+                        <span>Horário com maior utilização prevista</span>
+                    </div>
+                </div>
 
-    </section>
+                <div class="kpi_card">
+                    <div class="kpi_icone">
+                        <i class="fa-solid fa-triangle-exclamation"></i>
+                    </div>
+                    <div>
+                        <p>Faixa horária de maior risco</p>
+                        <h2 id="kpi_maior_risco">--</h2>
+                        <span>Período com maior risco de sobrecarga</span>
+                    </div>
+                </div>
 
-    <section class="graficos_dashboard">
+            </section>
 
-        <div class="grafico_monitoramento">
-            <h2>Horários com maior frequência de CPU elevada</h2>
-            <canvas id="graficoRankingCPU"></canvas>
-        </div>
+            <section class="graficos_dashboard">
+                <div class="grafico_monitoramento card_boxplot">
+                    <div class="boxplot_cabecalho">
+                        <h2>Variação do uso de CPU por horário</h2>
+                        <select id="selectFaixa">
+                            <option value="0">00h até 06h</option>
+                            <option value="6">06h até 12h</option>
+                            <option value="12">12h até 18h</option>
+                            <option value="18">18h até 00h</option>
+                        </select>
+                    </div>
+                    <div id="Boxplot"></div>
+                </div>
 
-        <div class="grafico_monitoramento">
-            <h2>Períodos com maior risco previsto</h2>
-            <canvas id="graficoRiscoCPU"></canvas>
-        </div>
+                <div class="grafico_monitoramento">
+                    <h2>Previsão de utilização da CPU</h2>
+                    <canvas id="graficoPrevisaoCPU"></canvas>
+                </div>
 
-    </section>
+            </section>
 
-</main>
+            <section class="graficos_dashboard">
+
+                <div class="grafico_monitoramento">
+                    <h2>Horários com maior frequência de CPU elevada</h2>
+                    <canvas id="graficoRankingCPU"></canvas>
+                </div>
+
+                <div class="grafico_monitoramento">
+                    <h2>Períodos com maior risco previsto</h2>
+                    <canvas id="graficoRiscoCPU"></canvas>
+                </div>
+
+            </section>
+
+        </main>
 
 
 </body>
 
 </html>
 <script>
- const btnDrop = document.getElementById("btn_drop_dash");
+    const btnDrop = document.getElementById("btn_drop_dash");
     const submenu = document.getElementById("submenu_dash");
+    const fkEmpresa = sessionStorage.FKEMPRESA_USUARIO;
+    console.log(fkEmpresa);
+
 
     btnDrop.addEventListener("click", () => {
         const abriu = submenu.classList.toggle("aberto");
         btnDrop.classList.toggle("aberto", abriu);
         btnDrop.setAttribute("aria-expanded", abriu);
     });
+    let idMaquina = null;
+
+    function formatarHora(h) {
+        return String(h % 24).padStart(2, '0') + 'h';
+    }
+
+    async function carregarMaquinas() {
+        const select = document.getElementById('selectMaquina');
+
+        try {
+            const resposta = await fetch(`/maquinas/listarMaquinas/${fkEmpresa}`);
+            if (!resposta.ok) throw new Error('Erro ' + resposta.status);
+            const maquinas = await resposta.json();
+
+            if (maquinas.length === 0) {
+                select.innerHTML = '<option value="">Nenhuma máquina</option>';
+                idMaquina = null;
+                desenharBoxplot(Number(document.getElementById('selectFaixa').value));
+                return;
+            }
+
+            select.innerHTML = maquinas
+                .map(m => `<option value="${m.id}">${m.nome}</option>`)
+                .join('');
+
+            idMaquina = Number(select.value);
+            desenharBoxplot(Number(document.getElementById('selectFaixa').value));
+        } catch (erro) {
+            console.error('Falha ao carregar máquinas:', erro);
+            select.innerHTML = '<option value="">Erro ao carregar</option>';
+        }
+    }
+
+    async function desenharBoxplot(horaInicial) {
+        let dadosPorHora = {};
+
+        if (idMaquina) {
+            try {
+                const resposta = await fetch(`/cpu/boxplot/${fkEmpresa}/${idMaquina}/${horaInicial}`);
+                if (!resposta.ok) throw new Error('Erro ' + resposta.status);
+                dadosPorHora = await resposta.json();
+            } catch (erro) {
+                console.error('Falha ao carregar dados do boxplot:', erro);
+            }
+        }
+
+        const traces = [];
+        for (let i = 0; i < 6; i++) {
+            const h = horaInicial + i;
+            traces.push({
+                y: dadosPorHora[h] || [],
+                type: 'box',
+                name: formatarHora(h) + ' - ' + formatarHora(h + 1),
+                boxpoints: 'outliers',
+                marker: { color: '#888' },
+                line: { color: '#444' },
+                fillcolor: 'rgba(0,0,0,0)'
+            });
+        }
+
+        const layout = {
+            autosize: true,
+            yaxis: { title: { text: 'CPU (%)', font: { size: 11 } }, range: [0, 105], tickfont: { size: 10 } },
+            xaxis: { tickfont: { size: 10 }, automargin: true },
+            showlegend: false,
+            margin: { t: 8, b: 36, l: 44, r: 10 },
+            paper_bgcolor: 'rgba(0,0,0,0)',
+            plot_bgcolor: 'rgba(0,0,0,0)',
+            font: { family: 'Inter, Arial, sans-serif' }
+        };
+
+        Plotly.react('Boxplot', traces, layout, { responsive: true, displayModeBar: false });
+    }
+
+    document.getElementById('selectFaixa').addEventListener('change', (e) => {
+        desenharBoxplot(Number(e.target.value));
+    });
+
+    document.getElementById('selectMaquina').addEventListener('change', (e) => {
+        idMaquina = Number(e.target.value);
+        desenharBoxplot(Number(document.getElementById('selectFaixa').value));
+    });
+
+    carregarMaquinas();
+    window.addEventListener('load', () => Plotly.Plots.resize('Boxplot'));
 </script>
