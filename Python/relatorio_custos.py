@@ -16,7 +16,12 @@ def moeda(valor):
 
 
 def duracao(segundos):
-    horas, minutos = divmod(int(segundos or 0) // 60, 60)
+    segundos = segundos or 0
+    if 0 < segundos < 1:
+        return "menos de 1 s"
+    if segundos < 60:
+        return f"{int(segundos)} s"
+    horas, minutos = divmod(int(segundos) // 60, 60)
     dias, horas = divmod(horas, 24)
     return f"{dias} {'dia' if dias == 1 else 'dias'} e {horas} h" if dias else f"{horas} h e {minutos} min"
 
@@ -33,15 +38,14 @@ def horario_utc(valor):
 
 
 def grafico_diario(pdf, diario, previsao, hoje):
-    primeiro_dia = hoje - timedelta(days=30)
+    primeiro_dia = (hoje - timedelta(days=30)).isoformat()
     data_atual = hoje.isoformat()
-    historico = {
-        date.fromisoformat(item["dia"]): float(item["total"])
-        for item in diario
-        if item.get("total") is not None and primeiro_dia.isoformat() <= item["dia"] < data_atual
-    }
-    parcial = {hoje: float(item["total"]) for item in diario
-               if item["dia"] == data_atual and item.get("total") is not None}
+    historico, parcial = {}, {}
+    for item in diario:
+        if item.get("total") is None or not primeiro_dia <= item["dia"] <= data_atual:
+            continue
+        serie = historico if item["dia"] < data_atual and item.get("apto_previsao") else parcial
+        serie[date.fromisoformat(item["dia"])] = float(item["total"])
     futuro = {date.fromisoformat(item["dia"]): float(item["valor"]) for item in previsao}
     datas = sorted(historico.keys() | parcial.keys() | futuro.keys())
     if not datas:
@@ -65,9 +69,9 @@ def grafico_diario(pdf, diario, previsao, hoje):
         pdf.drawCentredString(esquerda + largura * deslocamento / intervalo, base - 14, f"{dia:%d/%m}")
 
     for serie, cor, legenda, x_legenda, tracejado in (
-        (historico, "#2459bd", "Dias encerrados", 48, False),
-        (parcial, "#7c3aed", "Dia atual (parcial)", 175, False),
-        (futuro, "#9a5b0a", "Previsão", 302, True),
+        (historico, "#2459bd", "Dias válidos para previsão", 48, False),
+        (parcial, "#7c3aed", "Dias com custo parcial", 220, False),
+        (futuro, "#9a5b0a", "Previsão", 380, True),
     ):
         if not serie:
             continue
@@ -86,7 +90,7 @@ def grafico_diario(pdf, diario, previsao, hoje):
         for dia, valor in sorted(serie.items()):
             x = esquerda + largura * (dia - inicio).days / intervalo
             y = base + altura * valor / limite
-            if dia_anterior is not None and (dia - dia_anterior).days == 1:
+            if serie is not parcial and dia_anterior is not None and (dia - dia_anterior).days == 1:
                 pdf.line(x_anterior, y_anterior, x, y)
             pdf.circle(x, y, 2.5 if serie is parcial else 1.6, stroke=0, fill=1)
             dia_anterior, x_anterior, y_anterior = dia, x, y
@@ -116,10 +120,15 @@ texto(694, f"Custo acumulado parcial: {moeda(total)}")
 texto(678, f"Tempo observado de execução: {tempo}")
 cobertos = custos.get("segundos_cobertos") or 0
 lacunas = custos.get("segundos_nao_cobertos") or 0
+trechos_sem_estimativa = custos.get("trechos_sem_estimativa") or 0
 if cobertos + lacunas:
     cobertura = decimal_br(100 * cobertos / (cobertos + lacunas))
-    texto(662, f"Cobertura dos intervalos registrados: {cobertura}%")
-    texto(646, f"Lacunas registradas: {duracao(lacunas)}  |  Trechos sem estimativa: {custos.get('trechos_sem_estimativa', 0)}")
+    cobertura = "mais de 99,9%" if lacunas and cobertura == "100" else f"{cobertura}%"
+    texto(662, f"Cobertura dos intervalos registrados: {cobertura}")
+    if not lacunas and not trechos_sem_estimativa:
+        texto(646, "Nenhuma lacuna identificada nos intervalos registrados do mês.")
+    else:
+        texto(646, f"Tempo sem estimativa: {duracao(lacunas)}  |  Trechos sem estimativa: {trechos_sem_estimativa}")
 else:
     texto(662, "Cobertura dos intervalos registrados: indisponível.")
 
@@ -146,7 +155,7 @@ else:
 texto(489, f"Dias válidos no histórico: {previsao.get('dias_validos', 0)} (mínimo de 7)")
 
 texto(430, "Histórico diário e projeção (USD)", 13, True)
-texto(416, "Últimos 30 dias encerrados em UTC, valor parcial de hoje e projeção do próximo mês.", 9)
+texto(416, "Últimos 30 dias encerrados e dia atual (UTC). Custos parciais aparecem como pontos.", 9)
 hoje = datetime.fromisoformat(painel["atualizado_em"].replace("Z", "+00:00")).date()
 grafico_diario(pdf, custos.get("diario", []), previsao.get("serie", []), hoje)
 
