@@ -38,6 +38,36 @@ function buscarDadosBoxplot(req, res) {
         });
 }
 
+function buscarMaiorPico(req, res) {
+    var fkEmpresa = Number(req.params.fkEmpresa);
+    var idMaquina = Number(req.params.idMaquina);
+
+    if (!idValido(fkEmpresa)) {
+        return res.status(400).send("fkEmpresa inválido!");
+    }
+    if (!idValido(idMaquina)) {
+        return res.status(400).send("idMaquina inválido!");
+    }
+
+    cpuModel.buscarMaiorPico(fkEmpresa, idMaquina)
+        .then(function (resultado) {
+            if (resultado.length === 0) {
+                return res.status(200).json(null); // sem leituras nos últimos 30 dias
+            }
+
+            res.status(200).json({
+                hora_pico: Number(resultado[0].hora_pico),
+                maior_utilizacao: Number(resultado[0].maior_utilizacao),
+                momento_exato: resultado[0].momento_exato
+            });
+        })
+        .catch(function (erro) {
+            console.log("Erro ao buscar maior pico: ", erro.sqlMessage);
+            res.status(500).json(erro.sqlMessage);
+        });
+}
+
 module.exports = {
-    buscarDadosBoxplot
+    buscarDadosBoxplot,
+    buscarMaiorPico
 }

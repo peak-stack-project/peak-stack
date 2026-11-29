@@ -119,3 +119,7 @@
     border: 1px solid var(--cor-borda);
     border-radius: 8px;
 }
+
+.kpi_card h2 { 
+    white-space: nowrap; 
+}

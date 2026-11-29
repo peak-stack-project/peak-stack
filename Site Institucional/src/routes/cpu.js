@@ -7,4 +7,8 @@ router.get("/boxplot/:fkEmpresa/:idMaquina/:horaInicial", function (req, res) {
     cpuController.buscarDadosBoxplot(req, res);
 });
 
+router.get("/kpi/maior-pico/:fkEmpresa/:idMaquina", function (req, res) {
+    cpuController.buscarMaiorPico(req, res);
+});
+
 module.exports = router;

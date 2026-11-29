@@ -82,7 +82,7 @@
                     <div>
                         <p>Horário de maior pico registrado</p>
                         <h2 id="kpi_maior_pico">--</h2>
-                        <span>Maior utilização registrada nos últimos 30 dias</span>
+                        <span id="kpi_maior_pico_detalhe">Maior utilização registrada nos últimos 30 dias</span>
                     </div>
                 </div>
 
@@ -113,7 +113,7 @@
             <section class="graficos_dashboard">
                 <div class="grafico_monitoramento card_boxplot">
                     <div class="boxplot_cabecalho">
-                        <h2>Variação do uso de CPU por horário</h2>
+                        <h2>Variação do uso de CPU por horário nos últimos 30 dias</h2>
                         <select id="selectFaixa">
                             <option value="0">00h até 06h</option>
                             <option value="6">06h até 12h</option>
@@ -165,6 +165,44 @@
     });
     let idMaquina = null;
 
+    function formatarFaixaHora(h) {
+    const ini = String(h).padStart(2, '0');
+    const fim = String((h + 1) % 24).padStart(2, '0');
+    return `${ini}h00 - ${fim}h00`;
+}
+
+async function carregarKpiMaiorPico() {
+    const titulo = document.getElementById('kpi_maior_pico');
+    const detalhe = document.getElementById('kpi_maior_pico_detalhe');
+
+    if (!idMaquina) {
+        titulo.textContent = '--';
+        detalhe.textContent = 'Selecione um servidor';
+        return;
+    }
+
+    try {
+        const resposta = await fetch(`/cpu/kpi/maior-pico/${fkEmpresa}/${idMaquina}`);
+        if (!resposta.ok) throw new Error('Erro ' + resposta.status);
+        const pico = await resposta.json();
+
+        if (!pico) {
+            titulo.textContent = '--';
+            detalhe.textContent = 'Sem leituras de CPU nos últimos 30 dias';
+            return;
+        }
+
+        titulo.textContent = formatarFaixaHora(pico.hora_pico);
+        detalhe.textContent = `${pico.maior_utilizacao}% em ${pico.momento_exato}`;
+    } catch (erro) {
+        console.error('Falha ao carregar KPI de maior pico:', erro);
+        titulo.textContent = '--';
+        detalhe.textContent = 'Erro ao carregar o KPI';
+    }
+}
+
+
+
     function formatarHora(h) {
         return String(h % 24).padStart(2, '0') + 'h';
     }
@@ -180,7 +218,7 @@
             if (maquinas.length === 0) {
                 select.innerHTML = '<option value="">Nenhuma máquina</option>';
                 idMaquina = null;
-                desenharBoxplot(Number(document.getElementById('selectFaixa').value));
+                atualizarDashboard();
                 return;
             }
 
@@ -189,7 +227,7 @@
                 .join('');
 
             idMaquina = Number(select.value);
-            desenharBoxplot(Number(document.getElementById('selectFaixa').value));
+            atualizarDashboard();
         } catch (erro) {
             console.error('Falha ao carregar máquinas:', erro);
             select.innerHTML = '<option value="">Erro ao carregar</option>';
@@ -243,9 +281,14 @@
 
     document.getElementById('selectMaquina').addEventListener('change', (e) => {
         idMaquina = Number(e.target.value);
-        desenharBoxplot(Number(document.getElementById('selectFaixa').value));
+        atualizarDashboard();
     });
 
     carregarMaquinas();
     window.addEventListener('load', () => Plotly.Plots.resize('Boxplot'));
+
+    function atualizarDashboard() {
+    desenharBoxplot(Number(document.getElementById('selectFaixa').value));
+    carregarKpiMaiorPico();
+}
 </script>
