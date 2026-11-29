@@ -71,7 +71,7 @@
                     <div>
                         <p>Faixa horária mais estável</p>
                         <h2 id="kpi_estabilidade">--</h2>
-                        <span>Menor variação de CPU nos últimos 30 dias</span>
+                        <span id="kpi_estabilidade_detalhe">Menor variação de CPU nos últimos 30 dias</span>
                     </div>
                 </div>
 
@@ -166,40 +166,73 @@
     let idMaquina = null;
 
     function formatarFaixaHora(h) {
-    const ini = String(h).padStart(2, '0');
-    const fim = String((h + 1) % 24).padStart(2, '0');
-    return `${ini}h00 - ${fim}h00`;
-}
-
-async function carregarKpiMaiorPico() {
-    const titulo = document.getElementById('kpi_maior_pico');
-    const detalhe = document.getElementById('kpi_maior_pico_detalhe');
-
-    if (!idMaquina) {
-        titulo.textContent = '--';
-        detalhe.textContent = 'Selecione um servidor';
-        return;
+        const ini = String(h).padStart(2, '0');
+        const fim = String((h + 1) % 24).padStart(2, '0');
+        return `${ini}h00 - ${fim}h00`;
     }
 
-    try {
-        const resposta = await fetch(`/cpu/kpi/maior-pico/${fkEmpresa}/${idMaquina}`);
-        if (!resposta.ok) throw new Error('Erro ' + resposta.status);
-        const pico = await resposta.json();
+    async function carregarKpiEstabilidade() {
+        const titulo = document.getElementById('kpi_estabilidade');
+        const detalhe = document.getElementById('kpi_estabilidade_detalhe');
 
-        if (!pico) {
+        if (!idMaquina) {
             titulo.textContent = '--';
-            detalhe.textContent = 'Sem leituras de CPU nos últimos 30 dias';
+            detalhe.textContent = 'Selecione um servidor';
             return;
         }
 
-        titulo.textContent = formatarFaixaHora(pico.hora_pico);
-        detalhe.textContent = `${pico.maior_utilizacao}% em ${pico.momento_exato}`;
-    } catch (erro) {
-        console.error('Falha ao carregar KPI de maior pico:', erro);
-        titulo.textContent = '--';
-        detalhe.textContent = 'Erro ao carregar o KPI';
+        try {
+            const resposta = await fetch(`/cpu/kpi/mais-estavel/${fkEmpresa}/${idMaquina}`);
+            if (!resposta.ok) throw new Error('Erro ' + resposta.status);
+            const estavel = await resposta.json();
+
+            if (!estavel) {
+                titulo.textContent = '--';
+                detalhe.textContent = 'Dados insuficientes nos últimos 30 dias';
+                return;
+            }
+
+            const media = estavel.media.toLocaleString('pt-BR');
+            const desvio = estavel.desvio_padrao.toLocaleString('pt-BR');
+
+            titulo.textContent = formatarFaixaHora(estavel.hora);
+            detalhe.textContent = `Média de ${media}% · Desvio padrão de ${desvio}`;
+        } catch (erro) {
+            console.error('Falha ao carregar KPI de estabilidade:', erro);
+            titulo.textContent = '--';
+            detalhe.textContent = 'Erro ao carregar o KPI';
+        }
     }
-}
+
+    async function carregarKpiMaiorPico() {
+        const titulo = document.getElementById('kpi_maior_pico');
+        const detalhe = document.getElementById('kpi_maior_pico_detalhe');
+
+        if (!idMaquina) {
+            titulo.textContent = '--';
+            detalhe.textContent = 'Selecione um servidor';
+            return;
+        }
+
+        try {
+            const resposta = await fetch(`/cpu/kpi/maior-pico/${fkEmpresa}/${idMaquina}`);
+            if (!resposta.ok) throw new Error('Erro ' + resposta.status);
+            const pico = await resposta.json();
+
+            if (!pico) {
+                titulo.textContent = '--';
+                detalhe.textContent = 'Sem leituras de CPU nos últimos 30 dias';
+                return;
+            }
+
+            titulo.textContent = formatarFaixaHora(pico.hora_pico);
+            detalhe.textContent = `${pico.maior_utilizacao}% em ${pico.momento_exato}`;
+        } catch (erro) {
+            console.error('Falha ao carregar KPI de maior pico:', erro);
+            titulo.textContent = '--';
+            detalhe.textContent = 'Erro ao carregar o KPI';
+        }
+    }
 
 
 
@@ -288,7 +321,8 @@ async function carregarKpiMaiorPico() {
     window.addEventListener('load', () => Plotly.Plots.resize('Boxplot'));
 
     function atualizarDashboard() {
-    desenharBoxplot(Number(document.getElementById('selectFaixa').value));
-    carregarKpiMaiorPico();
-}
+        desenharBoxplot(Number(document.getElementById('selectFaixa').value));
+        carregarKpiMaiorPico();
+        carregarKpiEstabilidade(); 
+    }
 </script>

@@ -52,7 +52,7 @@ function buscarMaiorPico(req, res) {
     cpuModel.buscarMaiorPico(fkEmpresa, idMaquina)
         .then(function (resultado) {
             if (resultado.length === 0) {
-                return res.status(200).json(null); // sem leituras nos últimos 30 dias
+                return res.status(200).json(null);
             }
 
             res.status(200).json({
@@ -67,7 +67,37 @@ function buscarMaiorPico(req, res) {
         });
 }
 
+function buscarFaixaMaisEstavel(req, res) {
+    var fkEmpresa = Number(req.params.fkEmpresa);
+    var idMaquina = Number(req.params.idMaquina);
+
+    if (!idValido(fkEmpresa)) {
+        return res.status(400).send("fkEmpresa inválido!");
+    }
+    if (!idValido(idMaquina)) {
+        return res.status(400).send("idMaquina inválido!");
+    }
+
+    cpuModel.buscarFaixaMaisEstavel(fkEmpresa, idMaquina)
+        .then(function (resultado) {
+            if (resultado.length === 0) {
+                return res.status(200).json(null);
+            }
+
+            res.status(200).json({
+                hora: Number(resultado[0].hora),
+                media: Number(resultado[0].media),
+                desvio_padrao: Number(resultado[0].desvio_padrao)
+            });
+        })
+        .catch(function (erro) {
+            console.log("Erro ao buscar faixa mais estável: ", erro.sqlMessage);
+            res.status(500).json(erro.sqlMessage);
+        });
+}
+
 module.exports = {
     buscarDadosBoxplot,
-    buscarMaiorPico
+    buscarMaiorPico,
+    buscarFaixaMaisEstavel
 }
