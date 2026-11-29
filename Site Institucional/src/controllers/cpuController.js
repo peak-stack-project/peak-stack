@@ -96,8 +96,37 @@ function buscarFaixaMaisEstavel(req, res) {
         });
 }
 
+function buscarRankingCpuElevada(req, res) {
+    var fkEmpresa = Number(req.params.fkEmpresa);
+    var idMaquina = Number(req.params.idMaquina);
+
+    if (!idValido(fkEmpresa)) {
+        return res.status(400).send("fkEmpresa inválido!");
+    }
+    if (!idValido(idMaquina)) {
+        return res.status(400).send("idMaquina inválido!");
+    }
+
+    cpuModel.buscarRankingCpuElevada(fkEmpresa, idMaquina)
+        .then(function (resultado) {
+            var ranking = resultado.map(function (linha) {
+                return {
+                    hora: Number(linha.hora),
+                    qtd_elevadas: Number(linha.qtd_elevadas)
+                };
+            });
+
+            res.status(200).json(ranking);
+        })
+        .catch(function (erro) {
+            console.log("Erro ao buscar ranking de CPU elevada: ", erro.sqlMessage);
+            res.status(500).json(erro.sqlMessage);
+        });
+}
+
 module.exports = {
     buscarDadosBoxplot,
     buscarMaiorPico,
-    buscarFaixaMaisEstavel
+    buscarFaixaMaisEstavel,
+    buscarRankingCpuElevada
 }

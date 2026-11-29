@@ -133,9 +133,9 @@
 
             <section class="graficos_dashboard">
 
-                <div class="grafico_monitoramento">
+                <div class="grafico_monitoramento card_ranking">
                     <h2>Horários com maior frequência de CPU elevada</h2>
-                    <canvas id="graficoRankingCPU"></canvas>
+                    <ul class="lista_ranking" id="listaRankingCPU"></ul>
                 </div>
 
                 <div class="grafico_monitoramento">
@@ -169,6 +169,38 @@
         const ini = String(h).padStart(2, '0');
         const fim = String((h + 1) % 24).padStart(2, '0');
         return `${ini}h00 - ${fim}h00`;
+    }
+
+    async function carregarRankingCpuElevada() {
+        const lista = document.getElementById('listaRankingCPU');
+
+        if (!idMaquina) {
+            lista.innerHTML = '<li class="ranking_vazio">Selecione um servidor</li>';
+            return;
+        }
+
+        try {
+            const resposta = await fetch(`/cpu/ranking/cpu-elevada/${fkEmpresa}/${idMaquina}`);
+            if (!resposta.ok) throw new Error('Erro ' + resposta.status);
+            const ranking = await resposta.json();
+
+            if (ranking.length === 0) {
+                lista.innerHTML = '<li class="ranking_vazio">Nenhuma leitura de CPU elevada nos últimos 30 dias</li>';
+                return;
+            }
+
+            lista.innerHTML = ranking
+                .map((item, i) => `
+                <li title="${item.qtd_elevadas} leituras elevadas">
+                    <span>${i + 1}º</span>
+                    <span>-</span>
+                    <span>Horário: ${formatarFaixaHora(item.hora)}</span>
+                </li>`)
+                .join('');
+        } catch (erro) {
+            console.error('Falha ao carregar ranking de CPU elevada:', erro);
+            lista.innerHTML = '<li class="ranking_vazio">Erro ao carregar o ranking</li>';
+        }
     }
 
     async function carregarKpiEstabilidade() {
@@ -323,6 +355,7 @@
     function atualizarDashboard() {
         desenharBoxplot(Number(document.getElementById('selectFaixa').value));
         carregarKpiMaiorPico();
-        carregarKpiEstabilidade(); 
+        carregarKpiEstabilidade();
+        carregarRankingCpuElevada();
     }
 </script>

@@ -96,8 +96,39 @@ function buscarFaixaMaisEstavel(fkEmpresa, idMaquina) {
     return database.executar(instrucao);
 }
 
+function buscarRankingCpuElevada(fkEmpresa, idMaquina) {
+    var instrucao = `
+        SELECT
+            HOUR(l.dt_hr_leitura) AS hora,
+            COUNT(*)              AS qtd_elevadas
+        FROM leitura l
+        INNER JOIN config_maq cm
+            ON cm.id = l.fk_config_maq
+        INNER JOIN maquina m
+            ON m.id = cm.fk_maquina
+        INNER JOIN componentes c
+            ON c.id = cm.fk_componentes
+        INNER JOIN configuracao_comp cc
+            ON cc.id = c.fk_configuracao_comp
+        WHERE m.id = ${idMaquina}
+          AND m.fk_empresa = ${fkEmpresa}
+          AND cm.status_config = 'Ativo'
+          AND cc.tipo = 'CPU'
+          AND cc.unidade_medida = '%'
+          AND l.valor >= 85
+          AND l.dt_hr_leitura >= NOW() - INTERVAL 30 DAY
+        GROUP BY HOUR(l.dt_hr_leitura)
+        ORDER BY qtd_elevadas DESC, hora ASC
+        LIMIT 5;
+    `;
+
+    console.log("Executando a instrução SQL: \n" + instrucao);
+    return database.executar(instrucao);
+}
+
 module.exports = {
 buscarDadosBoxplot,
 buscarMaiorPico,
-buscarFaixaMaisEstavel
+buscarFaixaMaisEstavel,
+buscarRankingCpuElevada
 };

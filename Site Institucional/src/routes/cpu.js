@@ -15,4 +15,8 @@ router.get("/kpi/mais-estavel/:fkEmpresa/:idMaquina", function (req, res) {
     cpuController.buscarFaixaMaisEstavel(req, res);
 });
 
+router.get("/ranking/cpu-elevada/:fkEmpresa/:idMaquina", function (req, res) {
+    cpuController.buscarRankingCpuElevada(req, res);
+});
+
 module.exports = router;

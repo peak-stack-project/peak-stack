@@ -123,3 +123,38 @@
 .kpi_card h2 { 
     white-space: nowrap; 
 }
+
+.card_ranking {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.lista_ranking {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+    list-style: none;
+    margin-top: 6px;
+}
+
+.lista_ranking li {
+    display: grid;
+    grid-template-columns: 44px 20px 1fr;
+    align-items: center;
+    padding: 9px 0;
+    border-top: 1px solid #eef1f6;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--cor-texto);
+}
+
+.lista_ranking li:first-child {
+    border-top: none;
+}
+
+.lista_ranking .ranking_vazio {
+    display: block;
+    color: var(--cor-texto-suave);
+    font-weight: 500;
+}
