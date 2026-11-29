@@ -34,6 +34,36 @@ function buscarDadosBoxplot(fkEmpresa, idMaquina, horaInicial) {
     return database.executar(instrucao);
 }
 
+function buscarMaiorPico(fkEmpresa, idMaquina) {
+    var instrucao = `
+        SELECT
+            HOUR(l.dt_hr_leitura) AS hora_pico,
+            l.valor AS maior_utilizacao,
+            DATE_FORMAT(l.dt_hr_leitura, '%d/%m/%Y %H:%i') AS momento_exato
+        FROM leitura l
+        INNER JOIN config_maq cm
+            ON cm.id = l.fk_config_maq
+        INNER JOIN maquina m
+            ON m.id = cm.fk_maquina
+        INNER JOIN componentes c
+            ON c.id = cm.fk_componentes
+        INNER JOIN configuracao_comp cc
+            ON cc.id = c.fk_configuracao_comp
+        WHERE m.id = ${idMaquina}
+          AND m.fk_empresa = ${fkEmpresa}
+          AND cm.status_config = 'Ativo'
+          AND cc.tipo = 'CPU'
+          AND cc.unidade_medida = '%'
+          AND l.dt_hr_leitura >= NOW() - INTERVAL 30 DAY
+        ORDER BY l.valor DESC, l.dt_hr_leitura DESC
+        LIMIT 1;
+    `;
+
+    console.log("Executando a instrução SQL: \n" + instrucao);
+    return database.executar(instrucao);
+}
+
 module.exports = {
-buscarDadosBoxplot
+buscarDadosBoxplot,
+buscarMaiorPico
 };
