@@ -11,4 +11,8 @@ router.get("/kpi/maior-pico/:fkEmpresa/:idMaquina", function (req, res) {
     cpuController.buscarMaiorPico(req, res);
 });
 
+router.get("/kpi/mais-estavel/:fkEmpresa/:idMaquina", function (req, res) {
+    cpuController.buscarFaixaMaisEstavel(req, res);
+});
+
 module.exports = router;
