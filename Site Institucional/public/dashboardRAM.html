@@ -24,14 +24,10 @@
                 <span class="menu_rotulo">Menu</span>
                 <a class="ativo" href="./dashboard_visao_geral.html">Visão geral</a>
                 <a href="./alertas.html">Alertas</a>
-                <a href="./máquinas.html">Máquinas</a>
-                <a href="./cadastro_usuarios.html">Usuários</a>
+                <a href="./máquinas.html" id="tela_maquinas">Máquinas</a>
+                <a href="./cadastro_usuarios.html" id="tela_usuarios">Usuários</a>
+                <a href="https://sptech-team-nk7ofb6h.atlassian.net/servicedesk/customer/portal/1">Chamado</a>
             </div>
-            <a href="./alertas.html">Alertas</a>
-            <a href="./máquinas.html" id="tela_maquinas">Máquinas</a>
-            <a href="./cadastro_usuarios.html" id="tela_usuarios">Usuários</a>
-            <a href="https://sptech-team-nk7ofb6h.atlassian.net/servicedesk/customer/portal/1" >Chamado</a>
-        </div>
             <div class="menu_lateral_rodape">
                 <span class="menu_grupo"><a href="./index.html">Sair</a></span>
             </div>
@@ -44,7 +40,7 @@
                     <span class="banner_relatorio_titulo">🌙 Relatório da madrugada disponível</span>
                     <span class="banner_relatorio_sub" id="bannerRelatorioPeriodo">Período: 00:00 → 07:59</span>
                 </div>
-                <button class="maq_filtro" id="btnEnviarRelatorio" style="background:#2b65ca;color:#fff;border:none;"
+                <button class="maq_filtro banner_relatorio_btn" id="btnEnviarRelatorio"
                     onclick="enviarRelatorioSlack()">Enviar via Slack</button>
             </div>
             <div class="banner_relatorio_confirmacao" id="bannerRelatorioConfirmacao">
