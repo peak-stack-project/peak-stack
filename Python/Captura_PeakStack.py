@@ -280,7 +280,8 @@ def capturar():
         for l in cursor.fetchall():
             limites.setdefault(l["fk_componentes"], []).append(l)
 
-        agora = datetime.now()
+        cursor.execute("SELECT NOW() AS agora")
+        agora = cursor.fetchone()["agora"]
         leituras = []
         print(f"\n[blue]{agora:%H:%M:%S}[/blue]  máquina [bold]{mac}[/bold]")
         resumo_rede = coletar_conexoes() if any(c["biblioteca"] == "interno" for c in componentes) else None
@@ -289,13 +290,7 @@ def capturar():
             try:
                 if c["biblioteca"] == "interno":
                     bruto = resumo_rede[c["codigo"]]
-                else:
-                    if c["biblioteca"] not in BIBLIOTECAS_PERMITIDAS:
-                        raise ValueError(f"biblioteca '{c['biblioteca']}' não permitida")
-
-<<<<<<< Updated upstream
-=======
-                if c["biblioteca"] == "socket":
+                elif c["biblioteca"] == "socket":
                     bruto = medir_latencia(c["codigo"])
                 elif c["codigo"].strip().startswith("delta "):
                     bruto = medir_velocidade(c["cm_id"], c["codigo"].strip(), importlib.import_module("psutil"))
@@ -303,7 +298,9 @@ def capturar():
                         print(f"{c['nome']}: [dim]aguardando a 2ª captura para calcular a velocidade[/dim]")
                         continue
                 else:
->>>>>>> Stashed changes
+                    if c["biblioteca"] not in BIBLIOTECAS_PERMITIDAS:
+                        raise ValueError(f"biblioteca '{c['biblioteca']}' não permitida")
+
                     modulo = importlib.import_module(c["biblioteca"])
                     espaco = {**vars(modulo), modulo.__name__: modulo}
                     bruto = eval(c["codigo"], {"__builtins__": {}}, espaco)
@@ -318,8 +315,6 @@ def capturar():
                 leituras.append((valor, agora, c["cm_id"], nivel, c["nome"], unidade))
                 print(f"{c['nome']}: [bold {cor}]{valor} {unidade}[/bold {cor}] ({situacao})")
 
-            except Exception as erro:
-                print(f"[red]Falha ao capturar '{c['nome']}': {erro}[/red]")
             except Exception as erro:
                 print(f"[red]Falha ao capturar '{c['nome']}': {erro}[/red]")
 
