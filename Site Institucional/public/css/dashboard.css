@@ -175,7 +175,7 @@ h1 {
 
 .menu_grupo a,
 .menu_lateral_rodape > a {
-    padding: 12px 14px;
+    padding: 9px 12px;
     border-radius: 8px;
     font-weight: 600;
 }
@@ -1155,11 +1155,16 @@ h1 {
 .menu_lateral {
     height: 100%;
     min-height: 0;
-    overflow-y: auto;
+    overflow: hidden;
+    scrollbar-width: none;
+}
+
+.menu_lateral::-webkit-scrollbar {
+    display: none;
 }
 
 .marca_lateral {
-    margin-bottom: 28px;
+    margin-bottom: 16px;
 }
 
 .conteudo_dashboard {
@@ -1462,4 +1467,9 @@ h1 {
 
 .menu_submenu.aberto {
     max-height: 300px;
+}
+
+.menu_submenu a {
+    padding: 7px 12px;
+    font-size: 13px;
 }
