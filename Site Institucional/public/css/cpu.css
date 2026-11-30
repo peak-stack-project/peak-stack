@@ -158,3 +158,31 @@
     color: var(--cor-texto-suave);
     font-weight: 500;
 }
+
+.card_chart {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.card_chart .chart_area {
+    position: relative;
+    flex: 1 1 0;
+    min-height: 0;
+}
+
+.grafico_mensagem {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 16px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--cor-texto-suave);
+}
+
+.grafico_mensagem[hidden] {
+    display: none;
+}

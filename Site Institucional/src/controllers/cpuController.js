@@ -124,9 +124,39 @@ function buscarRankingCpuElevada(req, res) {
         });
 }
 
+function buscarMediasPorHora(req, res) {
+    var fkEmpresa = Number(req.params.fkEmpresa);
+    var idMaquina = Number(req.params.idMaquina);
+
+    if (!idValido(fkEmpresa)) {
+        return res.status(400).send("fkEmpresa inválido!");
+    }
+    if (!idValido(idMaquina)) {
+        return res.status(400).send("idMaquina inválido!");
+    }
+
+    cpuModel.buscarMediasPorHora(fkEmpresa, idMaquina)
+        .then(function (resultado) {
+            var medias = resultado.map(function (linha) {
+                return {
+                    dia: linha.dia,
+                    hora: Number(linha.hora),
+                    media_cpu: Number(linha.media_cpu)
+                };
+            });
+
+            res.status(200).json(medias);
+        })
+        .catch(function (erro) {
+            console.log("Erro ao buscar médias por hora: ", erro.sqlMessage);
+            res.status(500).json(erro.sqlMessage);
+        });
+}
+
 module.exports = {
     buscarDadosBoxplot,
     buscarMaiorPico,
     buscarFaixaMaisEstavel,
-    buscarRankingCpuElevada
+    buscarRankingCpuElevada,
+    buscarMediasPorHora
 }

@@ -19,4 +19,8 @@ router.get("/ranking/cpu-elevada/:fkEmpresa/:idMaquina", function (req, res) {
     cpuController.buscarRankingCpuElevada(req, res);
 });
 
+router.get("/previsao/:fkEmpresa/:idMaquina", function (req, res) {
+    cpuController.buscarMediasPorHora(req, res);
+});
+
 module.exports = router;
