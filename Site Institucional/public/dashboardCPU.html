@@ -12,7 +12,7 @@
     <link rel="stylesheet" href="./css/dashboard.css">
     <link rel="stylesheet" href="./css/cpu.css">
     <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
-    
+
 </head>
 
 <body>
@@ -52,7 +52,7 @@
 
         <main class="conteudo_dashboard">
 
-            <header class="cabecalho_dashboard">
+            <header class="topo_dashboard">
                 <div>
                     <span class="etiqueta">PeakStack</span>
                     <h1>Monitoramento de CPU</h1>
@@ -334,10 +334,33 @@
                         y: {
                             min: 0,
                             max: 100,
-                            title: { display: true, text: 'CPU (%)', font: { size: 10 } },
-                            ticks: { font: { size: 10 } }
+                            title: {
+                                display: true,
+                                text: 'CPU (%)',
+                                font: {
+                                    family: 'Inter',
+                                    size: 11,
+                                    weight: '500'
+                                },
+                                color: '#66666f'
+                            },
+                            ticks: {
+                                font: {
+                                    family: 'Inter',
+                                    size: 10
+                                },
+                                color: '#66666f'
+                            }
                         },
-                        x: { ticks: { font: { size: 10 } } }
+                        x: {
+                            ticks: {
+                                font: {
+                                    family: 'Inter',
+                                    size: 10
+                                },
+                                color: '#66666f'
+                            }
+                        }
                     },
                     plugins: {
                         legend: {
@@ -346,7 +369,12 @@
                             labels: {
                                 usePointStyle: true,
                                 pointStyle: 'line',
-                                font: { size: 10 }
+                                font: {
+                                    family: 'Inter',
+                                    size: 10,
+                                    weight: '500'
+                                },
+                                color: '#66666f'
                             }
                         },
                         tooltip: {
@@ -527,7 +555,11 @@
             margin: { t: 8, b: 36, l: 44, r: 10 },
             paper_bgcolor: 'rgba(0,0,0,0)',
             plot_bgcolor: 'rgba(0,0,0,0)',
-            font: { family: 'Inter, Arial, sans-serif' }
+            font: {
+                family: 'Inter, Arial, sans-serif',
+                size: 10,
+                color: '#66666f'
+            }
         };
 
         Plotly.react('Boxplot', traces, layout, { responsive: true, displayModeBar: false });
