@@ -26,8 +26,8 @@ router.get("/dispersao/:idMaquina", function (req, res) {
 });
 
 router.post("/relatorio/enviar", function (req, res) {
-    var scriptPath  = path.join(__dirname, "../../../../Python/relatorio_ram.py");
-    var venvPython  = path.join(__dirname, "../../../../Python/venv/Scripts/python.exe");
+    var scriptPath  = path.join(__dirname, "../../../Python/relatorio_ram.py");
+    var venvPython  = path.join(__dirname, "../../../Python/venv/Scripts/python.exe");
 
     exec(`"${venvPython}" "${scriptPath}"`, function (erro, stdout, stderr) {
         if (erro) {
