@@ -126,9 +126,39 @@ function buscarRankingCpuElevada(fkEmpresa, idMaquina) {
     return database.executar(instrucao);
 }
 
+function buscarMediasPorHora(fkEmpresa, idMaquina) {
+    var instrucao = `
+        SELECT
+            DATE_FORMAT(l.dt_hr_leitura, '%Y-%m-%d') AS dia,
+            HOUR(l.dt_hr_leitura) AS hora,
+            ROUND(AVG(l.valor), 2) AS media_cpu
+        FROM leitura l
+        INNER JOIN config_maq cm
+            ON cm.id = l.fk_config_maq
+        INNER JOIN maquina m
+            ON m.id = cm.fk_maquina
+        INNER JOIN componentes c
+            ON c.id = cm.fk_componentes
+        INNER JOIN configuracao_comp cc
+            ON cc.id = c.fk_configuracao_comp
+        WHERE m.id = ${idMaquina}
+          AND m.fk_empresa = ${fkEmpresa}
+          AND cm.status_config = 'Ativo'
+          AND cc.tipo = 'CPU'
+          AND cc.unidade_medida = '%'
+          AND l.dt_hr_leitura >= NOW() - INTERVAL 30 DAY
+        GROUP BY dia, hora
+        ORDER BY dia, hora;
+    `;
+
+    console.log("Executando a instrução SQL: \n" + instrucao);
+    return database.executar(instrucao);
+}
+
 module.exports = {
 buscarDadosBoxplot,
 buscarMaiorPico,
 buscarFaixaMaisEstavel,
-buscarRankingCpuElevada
+buscarRankingCpuElevada,
+buscarMediasPorHora
 };
