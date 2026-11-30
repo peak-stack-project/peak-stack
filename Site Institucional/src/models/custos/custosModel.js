@@ -171,11 +171,16 @@ function custoEm24Horas(dia) {
     return new Decimal(dia.total).times(SEGUNDOS_DIA).div(dia.segundos_cobertos);
 }
 
+function diaValidoParaPrevisao(dia, incluirRede, hoje) {
+    const cobertos = Number(dia.segundos_cobertos);
+    return dia.dia < hoje && dia.total !== null
+        && cobertos >= SEGUNDOS_DIA * .99 && Number(dia.trechos_sem_estimativa) === 0
+        && (!incluirRede || cobertos - Number(dia.segundos_ec2_sem_rede) >= SEGUNDOS_DIA * .99);
+}
+
 function prever(diarios, incluirRede, agora = new Date()) {
     const hoje = agora.toISOString().slice(0, 10);
-    const completos = diarios.filter(diaRegistrado => diaRegistrado.dia < hoje && Number(diaRegistrado.segundos_cobertos) >= SEGUNDOS_DIA * .99
-        && Number(diaRegistrado.trechos_sem_estimativa) === 0 && diaRegistrado.total !== null
-        && (!incluirRede || Number(diaRegistrado.segundos_cobertos) - Number(diaRegistrado.segundos_ec2_sem_rede) >= SEGUNDOS_DIA * .99));
+    const completos = diarios.filter(dia => diaValidoParaPrevisao(dia, incluirRede, hoje));
     if (completos.length < 7) return {
         estado: "historico_insuficiente", dias_validos: completos.length,
         mensagem: incluirRede ? "Aguardando 7 dias encerrados com cobertura suficiente de EC2, EBS e Rede." :
@@ -430,11 +435,16 @@ function iniciar() {
 async function obterPainel(empresa, instanciaEc2) {
     try {
         const { diarios, ultimo, tarifa } = await painel(empresa, instanciaEc2);
-        const mes = new Date().toISOString().slice(0, 7);
+        const agora = new Date();
+        const hoje = agora.toISOString().slice(0, 10);
+        const mes = hoje.slice(0, 7);
         const mensais = diarios.filter(diaRegistrado => diaRegistrado.dia.startsWith(mes));
         const temCustos = mensais.some(diaRegistrado => diaRegistrado.total !== null);
         const temRede = mensais.some(diaRegistrado => diaRegistrado.custo_rede !== null);
-        const historico = temRede ? diarios : diarios.map(dia => ({ ...dia, total: dia.total_base }));
+        const historico = diarios.map(dia => {
+            const registro = { ...dia, total: temRede ? dia.total : dia.total_base };
+            return { ...registro, apto_previsao: diaValidoParaPrevisao(registro, temRede, hoje) };
+        });
         const somar = campo => mensais.reduce((soma, diaRegistrado) => soma.plus(diaRegistrado[campo] || 0), new Decimal(0));
         const componentes = temCustos ? [{ servico: "EC2", valor: somar("custo_ec2").toFixed(12) },
             { servico: "EBS", valor: somar("custo_ebs").toFixed(12) }] : [];
@@ -451,7 +461,7 @@ async function obterPainel(empresa, instanciaEc2) {
             atualizado_em: ultimo.processado_em, acompanhado_ate: ultimo.fim,
             tarifas_consultadas_em: tarifa?.consultado_em,
             motivo_ultimo_intervalo: ultimo.detalhe,
-            diario: historico, previsao: prever(historico, temRede),
+            diario: historico, previsao: prever(historico, temRede, agora),
             observacoes: "Estimativa parcial dos intervalos observados; lacunas e períodos anteriores à coleta não são custo zero. EBS proporcional a 30 dias. Sem créditos educacionais, mínimos de faturamento ou serviços adicionais."
         };
     } catch (erro) {

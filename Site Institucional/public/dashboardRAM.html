@@ -8,7 +8,7 @@
     <link rel="icon" href="./assets/react.png" />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="./js/sessao.js" defer></script>
+    <script src="./js/sessao.js"></script>
     <link rel="stylesheet" href="./css/dashboard.css">
     <link rel="stylesheet" href="./css/dashboardRAM.css">
 </head>
@@ -51,7 +51,7 @@
                     <span class="banner_relatorio_titulo">🌙 Relatório da madrugada disponível</span>
                     <span class="banner_relatorio_sub" id="bannerRelatorioPeriodo">Período: 00:00 → 07:59</span>
                 </div>
-                <button class="maq_filtro" id="btnEnviarRelatorio" style="background:#2b65ca;color:#fff;border:none;"
+                <button class="maq_filtro banner_relatorio_btn" id="btnEnviarRelatorio"
                     onclick="enviarRelatorioSlack()">Enviar via Slack</button>
             </div>
             <div class="banner_relatorio_confirmacao" id="bannerRelatorioConfirmacao">
@@ -167,7 +167,7 @@
         }
 
         const $ = id => document.getElementById(id);
-        const ID_EMPRESA = sessionStorage.FKEMPRESA_USUARIO || sessionStorage.FK_EMPRESA || sessionStorage.ID_EMPRESA || 1;
+        const ID_EMPRESA = sessionStorage.FKEMPRESA_USUARIO || sessionStorage.FK_EMPRESA || sessionStorage.ID_EMPRESA;
         let idMaquinaAtual = null, periodoAtual = "24h";
 
         const mockKpis = {

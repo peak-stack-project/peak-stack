@@ -290,20 +290,22 @@ def capturar():
             try:
                 if c["biblioteca"] == "interno":
                     bruto = resumo_rede[c["codigo"]]
-                elif c["biblioteca"] == "socket":
-                    bruto = medir_latencia(c["codigo"])
-                elif c["codigo"].strip().startswith("delta "):
-                    bruto = medir_velocidade(c["cm_id"], c["codigo"].strip(), importlib.import_module("psutil"))
-                    if bruto is None:
-                        print(f"{c['nome']}: [dim]aguardando a 2ª captura para calcular a velocidade[/dim]")
-                        continue
                 else:
                     if c["biblioteca"] not in BIBLIOTECAS_PERMITIDAS:
                         raise ValueError(f"biblioteca '{c['biblioteca']}' não permitida")
 
                     modulo = importlib.import_module(c["biblioteca"])
-                    espaco = {**vars(modulo), modulo.__name__: modulo}
-                    bruto = eval(c["codigo"], {"__builtins__": {}}, espaco)
+                    codigo = c["codigo"].strip()
+                    if c["biblioteca"] == "socket":
+                        bruto = medir_latencia(codigo)
+                    elif codigo.startswith("delta "):
+                        bruto = medir_velocidade(c["cm_id"], codigo, modulo)
+                        if bruto is None:
+                            print(f"{c['nome']}: [dim]aguardando a 2ª captura para calcular a velocidade[/dim]")
+                            continue
+                    else:
+                        espaco = {**vars(modulo), modulo.__name__: modulo}
+                        bruto = eval(codigo, {"__builtins__": {}}, espaco)
 
                 unidade = (c["unidade_medida"] or "").strip()
                 valor = round(float(bruto) / BYTES.get(unidade.upper(), 1), 2)

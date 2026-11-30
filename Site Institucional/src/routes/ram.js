@@ -27,14 +27,15 @@ router.get("/dispersao/:idMaquina", function (req, res) {
 });
 
 router.post("/relatorio/enviar", function (req, res) {
-    var scriptPath = path.join(__dirname, "../../../../Python/relatorio_ram.py");
+    var scriptPath = path.join(__dirname, "../../../Python/relatorio_ram.py");
     var candidatos = [
-        path.join(__dirname, "../../../../Python/venv/Scripts/python.exe"),
-        path.join(__dirname, "../../../../Python/venv/bin/python")
+        path.join(__dirname, "../../../Python/venv/Scripts/python.exe"),
+        path.join(__dirname, "../../../Python/venv/bin/python3"),
+        path.join(__dirname, "../../../Python/venv/bin/python")
     ];
     var pythonBin = candidatos.find(function (p) { return fs.existsSync(p); }) || (process.platform === "win32" ? "python" : "python3");
 
-    execFile(pythonBin, [scriptPath], function (erro, stdout, stderr) {
+    execFile(pythonBin, [scriptPath], { env: { ...process.env, PYTHONIOENCODING: "utf-8" } }, function (erro, stdout, stderr) {
         if (erro) {
             console.error("Erro ao executar relatório RAM:", stderr || erro.message);
             return res.status(500).json({ mensagem: "Erro ao enviar relatório.", detalhe: stderr || erro.message });

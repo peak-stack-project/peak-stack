@@ -22,8 +22,11 @@ function moeda(valor) {
     return formatoMoeda.format(Number(valor));
 }
 function duracao(valor) {
-    const segundos = Math.max(0, Math.floor(Number(valor) || 0));
-    return `${Math.floor(segundos / 3600)} h ${Math.floor(segundos % 3600 / 60)} min ${segundos % 60} s`;
+    const segundos = Math.max(0, Number(valor) || 0);
+    if (segundos > 0 && segundos < 3600) return 'Menos de 1 h';
+    const horas = Math.floor(segundos / 3600);
+    const dias = Math.floor(horas / 24);
+    return `${dias} ${dias === 1 ? 'dia' : 'dias'} e ${horas % 24} h`;
 }
 
 function prepararGraficos() {
@@ -40,7 +43,7 @@ function prepararGraficos() {
     });
     if (!graficoPrevisao) graficoPrevisao = new Chart(document.getElementById('graficoPrevisao'), {
         type: 'line', data: { labels: [], datasets: [
-            { label: 'Histórico diário observado', data: [], borderColor: '#3977d4', pointRadius: 2, spanGaps: false },
+            { label: 'Histórico de dias encerrados', data: [], borderColor: '#3977d4', pointRadius: 2, spanGaps: false },
             { label: 'Previsão por regressão linear', data: [], borderColor: '#f2ad19', borderDash: [6, 4], pointRadius: 2, spanGaps: false }
         ] }, options: opcoes
     });
@@ -96,7 +99,9 @@ function renderizarCustos(custos) {
         graficoBarras.data.datasets[0].data = componentes.map(componente => componente.valor === null ? null : Number(componente.valor));
     }
     graficoBarras.update('none');
-    const historico = new Map((custos.diario || []).map(diaRegistrado => [diaRegistrado.dia, diaRegistrado.total === null ? null : Number(diaRegistrado.total)]));
+    const hojeUtc = new Date().toISOString().slice(0, 10);
+    const diasEncerrados = (custos.diario || []).filter(diaRegistrado => diaRegistrado.dia < hojeUtc);
+    const historico = new Map(diasEncerrados.map(diaRegistrado => [diaRegistrado.dia, diaRegistrado.total === null ? null : Number(diaRegistrado.total)]));
     const futuro = new Map((previsao?.serie || []).map(diaPrevisto => [diaPrevisto.dia, Number(diaPrevisto.valor)]));
     const datas = [...historico.keys(), ...futuro.keys()].sort();
     const labels = [];
@@ -118,12 +123,12 @@ function renderizarVolumes(inventario) {
     const volumes = inventario?.volumes_ebs;
     if (!Array.isArray(volumes) || !volumes.length) {
         const celula = corpo.insertRow().insertCell();
-        celula.colSpan = 6;
+        celula.colSpan = 4;
         celula.textContent = Array.isArray(volumes) ? 'Nenhum volume anexado na última consulta.' : 'Inventário dos volumes indisponível.';
     } else {
         for (const volume of volumes) {
             const linha = corpo.insertRow();
-            for (const campo of ['id', 'tipo', 'capacidade_gib', 'iops', 'throughput_mib_s', 'estado']) {
+            for (const campo of ['id', 'tipo', 'capacidade_gib', 'estado']) {
                 linha.insertCell().textContent = volume[campo] ?? '—';
             }
         }
@@ -225,8 +230,31 @@ function sair() {
     window.location.href = '/login.html';
 }
 
+async function baixarRelatorio(evento) {
+    const botao = evento.currentTarget;
+    botao.disabled = true;
+    try {
+        const resposta = await fetch('/custos/relatorio.pdf');
+        if (!resposta.ok) {
+            const dados = await resposta.json();
+            throw new Error(dados.erro || 'Não foi possível baixar o relatório.');
+        }
+        const url = URL.createObjectURL(await resposta.blob());
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = resposta.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1] || 'relatorio-custos.pdf';
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (erro) {
+        alert(erro.message);
+    } finally {
+        botao.disabled = false;
+    }
+}
+
 document.addEventListener('visibilitychange', atualizarAoVoltarParaAba);
 window.addEventListener('pagehide', pausarAoSairDaPagina);
 window.addEventListener('pageshow', retomarAoVoltarParaPagina);
 document.getElementById('btn_logout').addEventListener('click', sair);
+document.getElementById('baixarRelatorio').addEventListener('click', baixarRelatorio);
 atualizar();
