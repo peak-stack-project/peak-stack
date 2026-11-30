@@ -1,4 +1,5 @@
 // Dashboard "Visão geral": busca os dados do banco e atualiza KPIs, gráficos e ranking.
+validarSessao();
 var idEmpresa = sessionStorage.FKEMPRESA_USUARIO;
 
 var CORES = { Normal: "#3f6df6", Alerta: "#f59e0b", "Crítico": "#ef4444" };

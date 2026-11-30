@@ -138,7 +138,7 @@
         validarSessao();
 
         const $ = id => document.getElementById(id);
-        const ID_EMPRESA = sessionStorage.FK_EMPRESA || sessionStorage.ID_EMPRESA || 1;
+        const ID_EMPRESA = sessionStorage.FKEMPRESA_USUARIO || sessionStorage.FK_EMPRESA || sessionStorage.ID_EMPRESA;
         let idMaquinaAtual = null, periodoAtual = "24h";
 
         const mockKpis = {
