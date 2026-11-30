@@ -11,12 +11,17 @@ function agruparPorMaquina(linhas) {
         var s = mapa[l.idMaquina] || (mapa[l.idMaquina] = {
             idMaquina: l.idMaquina, servidor: l.servidor, empresa: l.empresa,
             cpu: null, ram: null, disco: null,
-            status: "Normal", segundos: Number(l.segundos), pior: null
+            status: "Normal", segundos: null, pior: null
         });
-        var tipo = String(l.tipo).toLowerCase();
-        if (tipo === "cpu" || tipo === "ram" || tipo === "disco") s[tipo] = Number(l.valor);
+        var tipo = l.tipo ? String(l.tipo).toLowerCase() : "";
+        if ((tipo === "cpu" || tipo === "ram" || tipo === "disco") && l.valor != null) {
+            s[tipo] = Number(l.valor);
+        }
 
-        s.segundos = Math.min(s.segundos, Number(l.segundos));
+        if (l.segundos != null) {
+            var seg = Number(l.segundos);
+            s.segundos = s.segundos == null ? seg : Math.min(s.segundos, seg);
+        }
         var sit = l.situacao || "Normal";
         if (PESO[sit] >= PESO[s.status] && sit !== "Normal") {
             s.status = sit;
@@ -24,7 +29,7 @@ function agruparPorMaquina(linhas) {
         }
     });
     return Object.values(mapa).map(function (s) {
-        s.offline = s.segundos > LIMITE_OFFLINE_SEG;
+        s.offline = s.segundos == null || s.segundos > LIMITE_OFFLINE_SEG;
         return s;
     });
 }
@@ -84,6 +89,8 @@ function visaoGeral(req, res) {
             servidores: servidores,
             status: status,
             disponibilidade: servidores.length ? Math.round(1000 * respondendo / servidores.length) / 10 : null,
+            respondendo: respondendo,
+            totalMaquinas: servidores.length,
             maquinaCritica: critica,
             serie: pivotarSerie(r[1])
         });

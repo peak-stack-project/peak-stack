@@ -22,7 +22,18 @@
             </a>
             <div class="menu_grupo">
                 <span class="menu_rotulo">Menu</span>
-                <a class="ativo" href="./dashboard_visao_geral.html">Visão geral</a>
+                <div class="menu_item_drop">
+                    <a class="ativo dropbtn" href="./dashboardRAM.html">RAM</a>
+                    <button type="button" class="menu_drop_botao" id="btn_drop_dash" aria-expanded="false"
+                        aria-controls="submenu_dash" aria-label="Mostrar outras dashboards">▾</button>
+                </div>
+                <div class="menu_submenu" id="submenu_dash">
+                    <a href="./dashboard_visao_geral.html">Visão geral</a>
+                    <a href="./dashboardCPU.html">CPU</a>
+                    <a href="./dashboardRede.html">Rede</a>
+                    <a href="./previsao_saturacao.html">Disco</a>
+                    <a href="./dashboardOcorrencias.html">Ocorrências</a>
+                </div>
                 <a href="./alertas.html">Alertas</a>
                 <a href="./máquinas.html" id="tela_maquinas">Máquinas</a>
                 <a href="./cadastro_usuarios.html" id="tela_usuarios">Usuários</a>
@@ -136,6 +147,24 @@
 
     <script>
         validarSessao();
+
+        const telaMaquina = document.getElementById("tela_maquinas");
+        const telaUsuarios = document.getElementById("tela_usuarios");
+        if (sessionStorage.FKCARGO_USUARIO == 2) {
+            if (telaMaquina) telaMaquina.style.display = "none";
+            if (telaUsuarios) telaUsuarios.style.display = "none";
+        } else if (sessionStorage.FKCARGO_USUARIO == 3) {
+            if (telaUsuarios) telaUsuarios.style.display = "none";
+        }
+        const btnDrop = document.getElementById("btn_drop_dash");
+        const submenu = document.getElementById("submenu_dash");
+        if (btnDrop && submenu) {
+            btnDrop.addEventListener("click", () => {
+                const abriu = submenu.classList.toggle("aberto");
+                btnDrop.classList.toggle("aberto", abriu);
+                btnDrop.setAttribute("aria-expanded", abriu);
+            });
+        }
 
         const $ = id => document.getElementById(id);
         const ID_EMPRESA = sessionStorage.FKEMPRESA_USUARIO || sessionStorage.FK_EMPRESA || sessionStorage.ID_EMPRESA;

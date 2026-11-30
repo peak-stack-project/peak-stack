@@ -10,32 +10,28 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="./js/sessao.js" defer></script>
     <link rel="stylesheet" href="./css/dashboard.css">
-    <link rel="stylesheet" href="css/cpu.css">
-    <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
 </head>
 
 <body>
     <div class="corpo_dashboard">
         <aside class="menu_lateral">
-            <a class="marca marca_lateral">
-                <img class="marca_icone" src="./assets/Design sem nome.png" alt="" />
-                <span>PeakStack</span>
-            </a>
-            <div class="menu_grupo">
-                <span class="menu_rotulo">Menu</span>
-                <div class="menu_item_drop">
-                    <a href="./dashboardCPU.html" class="ativo dropbtn">CPU</a>
-                    <button type="button" class="menu_drop_botao" id="btn_drop_dash" aria-expanded="false"
-                        aria-controls="submenu_dash" aria-label="Mostrar outras dashboards">▾</button>
-                </div>
-                <div class="menu_submenu" id="submenu_dash">
-                    <a href="./dashboard_visao_geral.html">Visão geral</a>
-                    <a href="./dashboardRAM.html">RAM</a>
-                    <a href="./previsao_saturacao.html">Disco</a>
-                </div>
-                <a href="./alertas.html">Alertas</a>
-                <a href="./máquinas.html" id="tela_maquinas">Máquinas</a>
-                <a href="./cadastro_usuarios.html" id="tela_usuarios">Usuários</a>
+        <a class="marca marca_lateral">
+            <img class="marca_icone" src="./assets/Design sem nome.png" alt="" />
+            <span>PeakStack</span>
+        </a>
+        <div class="menu_grupo">
+            <span class="menu_rotulo">Menu</span>
+            <div class="menu_item_drop">
+                 <a href="./dashboardCPU.html" class="ativo dropbtn">CPU</a>
+                <button type="button" class="menu_drop_botao" id="btn_drop_dash" aria-expanded="false"
+                    aria-controls="submenu_dash" aria-label="Mostrar outras dashboards">▾</button>
+            </div>
+            <div class="menu_submenu" id="submenu_dash">
+                <a href="./dashboard_visao_geral.html">Visão geral</a>
+                <a href="./dashboardRede.html">Rede</a>
+                <a href="./dashboardRAM.html">RAM</a>
+                <a href="./previsao_saturacao.html">Disco</a>
+                <a href="./dashboardOcorrencias.html">Ocorrências</a>
             </div>
             <div class="menu_lateral_rodape">
                 <span class="menu_grupo">
