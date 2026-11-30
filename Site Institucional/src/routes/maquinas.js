@@ -28,6 +28,11 @@ router.put("/atualizar/:id/:idConfigMaq", function (req, res) {
     maquinasController.atualizarMaquina(req, res);
 });
 
+// Catálogo de componentes (CPU, RAM, Disco, Rede, latência e métricas de segurança de rede)
+router.get("/componentes", function (req, res) {
+    maquinasController.listarCatalogoComponentes(req, res);
+});
+
 // Edição da máquina com os componentes dela
 router.get("/detalhe/:idMaquina", function (req, res) {
     maquinasController.detalheMaquina(req, res);
