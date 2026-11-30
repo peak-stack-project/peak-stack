@@ -250,6 +250,8 @@
             const labels = [];
             const faixas = [];
             const previsoes = [];
+            const minimos = [];
+            const maximos = [];
 
             for (let i = 0; i < HORAS_PREVISAO; i++) {
                 const inicio = new Date(proxima.getTime() + i * 3600000);
@@ -259,16 +261,22 @@
                 faixas.push(`${rotuloHora(inicio).replace('h', 'h00')} - ${rotuloHora(fim).replace('h', 'h00')}`);
                 const pontos = porHora[inicio.getHours()] || [];
                 let valor = null;
+                let minimo = null;
+                let maximo = null;
 
                 if (pontos.length >= 3) {
                     const modelo = regressaoLinear(pontos.map(p => p.x), pontos.map(p => p.y));
                     if (modelo) {
-                        const previsto = modelo.prever(indiceDia(inicio));   // Y = a + b·x
-                        valor = Number(Math.min(100, Math.max(0, previsto)).toFixed(2));
+                        const previsto = Math.min(100, Math.max(0, modelo.prever(indiceDia(inicio))));
+                        valor = Number(previsto.toFixed(2));
+                        minimo = Number(Math.max(0, previsto - modelo.desvio).toFixed(2));
+                        maximo = Number(Math.min(100, previsto + modelo.desvio).toFixed(2));
                     }
                 }
 
                 previsoes.push(valor);
+                minimos.push(minimo);
+                maximos.push(maximo);
             }
 
             if (previsoes.every(v => v === null)) {
@@ -282,19 +290,42 @@
                 type: 'line',
                 data: {
                     labels: labels,
-                    datasets: [{
-                        label: 'CPU prevista',
-                        data: previsoes,
-                        borderColor: '#2b65ca',
-                        backgroundColor: '#2b65ca',
-                        borderWidth: 2,
-                        pointRadius: 4,
-                        tension: 0.25
-                    }]
+                    datasets: [
+                        {
+                            label: 'Máximo esperado',
+                            data: maximos,
+                            borderColor: '#ef4444',
+                            backgroundColor: '#ef4444',
+                            borderWidth: 2,
+                            borderDash: [6, 4],
+                            pointRadius: 3,
+                            tension: 0.25
+                        },
+                        {
+                            label: 'CPU prevista',
+                            data: previsoes,
+                            borderColor: '#2b65ca',
+                            backgroundColor: '#2b65ca',
+                            borderWidth: 3,
+                            pointRadius: 4,
+                            tension: 0.25
+                        },
+                        {
+                            label: 'Mínimo esperado',
+                            data: minimos,
+                            borderColor: '#22a06b',
+                            backgroundColor: '#22a06b',
+                            borderWidth: 2,
+                            borderDash: [6, 4],
+                            pointRadius: 3,
+                            tension: 0.25
+                        }
+                    ]
                 },
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
                     scales: {
                         y: {
                             min: 0,
@@ -305,11 +336,15 @@
                         x: { ticks: { font: { size: 10 } } }
                     },
                     plugins: {
-                        legend: { display: false },
+                        legend: {
+                            display: true,
+                            position: 'top',
+                            labels: { boxWidth: 14, font: { size: 10 } }
+                        },
                         tooltip: {
                             callbacks: {
                                 title: (itens) => faixas[itens[0].dataIndex],
-                                label: (ctx) => `CPU prevista: ${formatarNumero(ctx.parsed.y)}%`
+                                label: (ctx) => `${ctx.dataset.label}: ${formatarNumero(ctx.parsed.y)}%`
                             }
                         }
                     }
