@@ -11,6 +11,7 @@
     <script src="./js/sessao.js" defer></script>
     <link rel="stylesheet" href="./css/dashboard.css">
     <link rel="stylesheet" href="./css/cpu.css">
+    <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
     
 </head>
 
@@ -161,7 +162,7 @@
     const submenu = document.getElementById("submenu_dash");
     const fkEmpresa = sessionStorage.FKEMPRESA_USUARIO;
     console.log(fkEmpresa);
-    const RAS_PREVISAO = 6;
+    const HORAS_PREVISAO = 6;
     let graficoPrevisao = null;
 
 
