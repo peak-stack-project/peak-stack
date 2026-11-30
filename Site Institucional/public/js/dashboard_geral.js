@@ -1,5 +1,4 @@
 // Dashboard "Visão geral": busca os dados do banco e atualiza KPIs, gráficos e ranking.
-validarSessao();
 var idEmpresa = sessionStorage.FKEMPRESA_USUARIO;
 
 var CORES = { Normal: "#3f6df6", Alerta: "#f59e0b", "Crítico": "#ef4444" };
@@ -121,8 +120,8 @@ function classeValor(v) {
 
 function desenharRanking(servidores) {
     var posicao = { "Crítico": "vermelho", Alerta: "laranja", Normal: "cinza" };
-    var classeStatus = { "Crítico": "online", Alerta: "online", Normal: "online" };
-    var rotulo = { "Crítico": "Crítico", Alerta: "Atenção", Normal: "Normal" };
+    var classeStatus = { "Crítico": "offline", Alerta: "alerta", Normal: "online" };
+    var rotulo = { "Crítico": "Online", Alerta: "Online", Normal: "Online" };
 
     var html = document.querySelector("#tabela_ranking .cabecalho").outerHTML;
     servidores.forEach(function (s, i) {
