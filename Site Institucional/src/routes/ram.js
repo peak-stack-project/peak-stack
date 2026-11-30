@@ -1,6 +1,7 @@
 var express = require("express");
 var router = express.Router();
 var { exec } = require("child_process");
+var fs = require("fs");
 var path = require("path");
 
 var ramController = require("../controllers/ramController");
@@ -26,10 +27,16 @@ router.get("/dispersao/:idMaquina", function (req, res) {
 });
 
 router.post("/relatorio/enviar", function (req, res) {
-    var scriptPath  = path.join(__dirname, "../../../Python/relatorio_ram.py");
-    var venvPython  = path.join(__dirname, "../../../Python/venv/Scripts/python.exe");
+    var scriptPath = path.join(__dirname, "../../../Python/relatorio_ram.py");
+    var venvRel    = process.platform === "win32"
+        ? "../../../Python/venv/Scripts/python.exe"
+        : "../../../Python/venv/bin/python3";
+    var venvPython = path.join(__dirname, venvRel);
+    var pythonCmd  = fs.existsSync(venvPython)
+        ? `"${venvPython}"`
+        : (process.platform === "win32" ? "python" : "python3");
 
-    exec(`"${venvPython}" "${scriptPath}"`, function (erro, stdout, stderr) {
+    exec(`${pythonCmd} "${scriptPath}"`, { env: { ...process.env, PYTHONIOENCODING: "utf-8" } }, function (erro, stdout, stderr) {
         if (erro) {
             console.error("Erro ao executar relatório RAM:", stderr);
             return res.status(500).json({ mensagem: "Erro ao enviar relatório.", detalhe: stderr });
