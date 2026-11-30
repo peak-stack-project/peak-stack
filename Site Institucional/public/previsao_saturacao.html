@@ -38,6 +38,12 @@
             <a href="./alertas.html">Alertas</a>
             <a href="./máquinas.html" id="tela_maquinas">Máquinas</a>
             <a href="./cadastro_usuarios.html" id="tela_usuarios">Usuários</a>
+            <a href="https://sptech-team-nk7ofb6h.atlassian.net/servicedesk/customer/portal/1">Chamado</a>
+        </div>
+        <div class="menu_lateral_rodape">
+            <span class="menu_grupo">
+                <a href="./index.html">Sair</a>
+            </span>
         </div>
     </aside>
 
@@ -172,35 +178,24 @@
 
         function carregando() {
             if (sessionStorage.FKCARGO_USUARIO == 2) {
-                telaMaquina.style.display = "none";
-                telaUsuarios.style.display = "none";
+                if (telaMaquina) telaMaquina.style.display = "none";
+                if (telaUsuarios) telaUsuarios.style.display = "none";
             } else if (sessionStorage.FKCARGO_USUARIO == 3) {
-                telaUsuarios.style.display = "none";
+                if (telaUsuarios) telaUsuarios.style.display = "none";
             }
+        }
+
+        var btnDrop = document.getElementById("btn_drop_dash");
+        var submenu = document.getElementById("submenu_dash");
+
+        if (btnDrop && submenu) {
+            btnDrop.addEventListener("click", function () {
+                var abriu = submenu.classList.toggle("aberto");
+                btnDrop.classList.toggle("aberto", abriu);
+                btnDrop.setAttribute("aria-expanded", abriu);
+            });
         }
     </script>
 </body>
 
 </html>
-<script>
-    var telaMaquina = document.getElementById("tela_maquinas");
-    var telaUsuarios = document.getElementById("tela_usuarios");
-
-    function carregando() {
-        if (sessionStorage.FKCARGO_USUARIO == 2) {
-            telaMaquina.style.display = "none";
-            telaUsuarios.style.display = "none";
-        } else if (sessionStorage.FKCARGO_USUARIO == 3) {
-            telaUsuarios.style.display = "none";
-        }
-    }
-
-    var btnDrop = document.getElementById("btn_drop_dash");
-    var submenu = document.getElementById("submenu_dash");
-
-    btnDrop.addEventListener("click", function () {
-        var abriu = submenu.classList.toggle("aberto");
-        btnDrop.classList.toggle("aberto", abriu);
-        btnDrop.setAttribute("aria-expanded", abriu);
-    });
-</script>

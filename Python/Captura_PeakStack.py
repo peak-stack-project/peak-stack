@@ -280,7 +280,8 @@ def capturar():
         for l in cursor.fetchall():
             limites.setdefault(l["fk_componentes"], []).append(l)
 
-        agora = datetime.now()
+        cursor.execute("SELECT NOW() AS agora")
+        agora = cursor.fetchone()["agora"]
         leituras = []
         print(f"\n[blue]{agora:%H:%M:%S}[/blue]  máquina [bold]{mac}[/bold]")
         resumo_rede = coletar_conexoes() if any(c["biblioteca"] == "interno" for c in componentes) else None
@@ -316,8 +317,6 @@ def capturar():
                 leituras.append((valor, agora, c["cm_id"], nivel, c["nome"], unidade))
                 print(f"{c['nome']}: [bold {cor}]{valor} {unidade}[/bold {cor}] ({situacao})")
 
-            except Exception as erro:
-                print(f"[red]Falha ao capturar '{c['nome']}': {erro}[/red]")
             except Exception as erro:
                 print(f"[red]Falha ao capturar '{c['nome']}': {erro}[/red]")
 
