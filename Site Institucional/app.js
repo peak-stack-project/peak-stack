@@ -31,7 +31,7 @@ var dashboardRedeRoutes = require("./src/routes/dashboardRede");
 var custosRouter = require("./src/routes/custos");
 var custosAcumulados = require("./src/models/custos/custosModel");
 var previsaoSaturacaoRouter = require("./src/routes/previsao");
-var centralOcorrencias = require("./routes/centralOcorrencias");
+var centralOcorrencias = require("./src/routes/centralOcorrencias");
 
 
 app.use(express.json());
