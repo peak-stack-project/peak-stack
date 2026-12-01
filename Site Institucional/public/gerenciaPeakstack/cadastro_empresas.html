@@ -38,7 +38,8 @@
 
             </div>
             <div class="menu_lateral_rodape">
-                <a class="menu_suporte" href="https://sptech-team-nk7ofb6h.atlassian.net/servicedesk/customer/portal/1" target="_blank" rel="noopener">Suporte</a>
+                <a class="menu_suporte" href="https://sptech-team-nk7ofb6h.atlassian.net/servicedesk/customer/portal/1"
+                    target="_blank" rel="noopener">Suporte</a>
                 <button id="btn_logout" class="botao botao_lateral menu_sair"
                     onclick="localStorage.clear(); sessionStorage.clear(); window.location.href='../index.html';">
                     Sair
@@ -273,6 +274,8 @@
             return;
         }
 
+
+
         console.log(nomeVar)
         console.log(cnpjVar)
         console.log(razaoSocialVar)
@@ -295,6 +298,11 @@
 
                     if (resposta.ok) {
                         return resposta.json();
+                        alert("Empresa cadastrada com sucesso!")
+
+                        sessionStorage.ID_EMPRESA = json.insertId;
+                        cadastroEmpresa.style.display = 'none';
+                        cadastroADM.style.display = 'block';
                     } else {
                         throw "Houve um erro ao tentar realizar o cadastro!";
                     }
@@ -303,10 +311,8 @@
                     console.log("empresa cadastrada: ", json);
 
                     // id da empresa que acabou de ser criada
-                    sessionStorage.ID_EMPRESA = json.insertId;
 
-                    cadastroEmpresa.style.display = 'none';
-                    cadastroADM.style.display = 'block';
+
                     limparFormulario();
                     finalizarAguardar();
                 })
