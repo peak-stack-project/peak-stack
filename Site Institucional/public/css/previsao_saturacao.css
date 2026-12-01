@@ -258,3 +258,24 @@
 .kpi_card .maq_status {
     margin: 3px 0;
 }
+
+/* ---------- Botão "Enviar relatório no Slack" (topo, ao lado dos períodos) ---------- */
+.sat_topo_acoes {
+    gap: 14px;
+}
+
+.sat_btn_relatorio {
+    background: var(--cor-primaria);
+    color: #fff;
+    white-space: nowrap;
+}
+
+.sat_btn_relatorio:hover:not(:disabled) {
+    background: var(--cor-primaria-escura);
+    color: #fff;
+}
+
+.sat_btn_relatorio:disabled {
+    cursor: wait;
+    opacity: 0.7;
+}

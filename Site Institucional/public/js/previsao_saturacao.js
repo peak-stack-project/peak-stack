@@ -222,5 +222,38 @@ $("periodos").addEventListener("click", function (e) {
     carregar(false);
 });
 
+// ---------------- relatório PDF -> Slack ----------------
+// Envia o período que está selecionado na tela; o PDF chega no Slack com pré-visualização
+// e quem recebe decide se quer baixar.
+$("btnRelatorioDisco").addEventListener("click", function () {
+    var botao = this;
+    var textoOriginal = botao.textContent;
+    botao.disabled = true;
+    botao.textContent = "Enviando...";
+
+    fetch("/previsao/disco/" + idEmpresa + "/relatorio", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dias: estado.dias })
+    })
+        .then(function (resp) {
+            return resp.json().then(function (json) { return { ok: resp.ok, json: json }; });
+        })
+        .then(function (r) {
+            botao.textContent = r.ok ? "Enviado no Slack ✓" : "Erro ao enviar";
+            if (!r.ok) mostrarMensagem(r.json.mensagem || "Não foi possível enviar o relatório.");
+        })
+        .catch(function (erro) {
+            console.log("Erro ao enviar o relatório:", erro);
+            botao.textContent = "Erro ao enviar";
+        })
+        .finally(function () {
+            setTimeout(function () {
+                botao.textContent = textoOriginal;
+                botao.disabled = false;
+            }, 3000);
+        });
+});
+
 carregar(false);
 setInterval(function () { carregar(true); }, INTERVALO_ATUALIZACAO);

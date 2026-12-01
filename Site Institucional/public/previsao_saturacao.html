@@ -54,12 +54,16 @@
                 <h1>Previsão de saturação do disco</h1>
                 <p id="atualizado">Regressão linear sobre a média diária de uso</p>
             </div>
-            <div class="maq_filtros" id="periodos" role="group" aria-label="Período analisado">
-                <button type="button" class="maq_filtro" data-dias="7" aria-pressed="false">7 dias</button>
-                <button type="button" class="maq_filtro" data-dias="15" aria-pressed="false">15 dias</button>
-                <button type="button" class="maq_filtro" data-dias="30" aria-pressed="true">30 dias</button>
-                <button type="button" class="maq_filtro" data-dias="60" aria-pressed="false">60 dias</button>
-                <button type="button" class="maq_filtro" data-dias="90" aria-pressed="false">90 dias</button>
+            <div class="maq_topo_acoes sat_topo_acoes">
+                <div class="maq_filtros" id="periodos" role="group" aria-label="Período analisado">
+                    <button type="button" class="maq_filtro" data-dias="7" aria-pressed="false">7 dias</button>
+                    <button type="button" class="maq_filtro" data-dias="15" aria-pressed="false">15 dias</button>
+                    <button type="button" class="maq_filtro" data-dias="30" aria-pressed="true">30 dias</button>
+                    <button type="button" class="maq_filtro" data-dias="60" aria-pressed="false">60 dias</button>
+                    <button type="button" class="maq_filtro" data-dias="90" aria-pressed="false">90 dias</button>
+                </div>
+                <button type="button" class="maq_filtro sat_btn_relatorio" id="btnRelatorioDisco"
+                    title="Gera o PDF do período selecionado e envia no Slack">Enviar relatório no Slack</button>
             </div>
         </header>
 
