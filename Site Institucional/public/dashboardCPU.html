@@ -54,16 +54,27 @@
         <main class="conteudo_dashboard">
 
             <header class="topo_dashboard">
-                <div>
+
+                <div class="topo_info">
                     <span class="etiqueta">PeakStack</span>
                     <h1>Monitoramento de CPU</h1>
                     <p>Acompanhamento e análise preditiva do uso de CPU.</p>
                 </div>
 
-                <div class="seletor_maquina">
-                    <label for="selectMaquina">Servidor:</label>
-                    <select id="selectMaquina"></select>
+                <div class="servidores_barra">
+
+                    <div class="servidores_legenda">
+                        <span><i class="leg_ponto srv_cor_normal"></i>Até 60% normal</span>
+                        <span><i class="leg_ponto srv_cor_atencao"></i>Até 84% atenção</span>
+                        <span><i class="leg_ponto srv_cor_critico"></i>Acima de 84% crítico</span>
+                    </div>
+
+                    <div class="lista_servidores" id="listaServidores">
+                        <span class="srv_vazio">Carregando servidores...</span>
+                    </div>
+
                 </div>
+
             </header>
 
             <section class="kpis_monitoramento">
@@ -623,32 +634,7 @@
         return String(h % 24).padStart(2, '0') + 'h';
     }
 
-    async function carregarMaquinas() {
-        const select = document.getElementById('selectMaquina');
 
-        try {
-            const resposta = await fetch(`/maquinas/listarMaquinas/${fkEmpresa}`);
-            if (!resposta.ok) throw new Error('Erro ' + resposta.status);
-            const maquinas = await resposta.json();
-
-            if (maquinas.length === 0) {
-                select.innerHTML = '<option value="">Nenhuma máquina</option>';
-                idMaquina = null;
-                atualizarDashboard();
-                return;
-            }
-
-            select.innerHTML = maquinas
-                .map(m => `<option value="${m.id}">${m.nome}</option>`)
-                .join('');
-
-            idMaquina = Number(select.value);
-            atualizarDashboard();
-        } catch (erro) {
-            console.error('Falha ao carregar máquinas:', erro);
-            select.innerHTML = '<option value="">Erro ao carregar</option>';
-        }
-    }
 
     async function desenharBoxplot(horaInicial) {
         let dadosPorHora = {};
@@ -695,14 +681,139 @@
         Plotly.react('Boxplot', traces, layout, { responsive: true, displayModeBar: false });
     }
 
+    let servidores = [];
+
+    function escaparHtml(texto) {
+        return String(texto).replace(/[&<>"']/g, (c) => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[c]));
+    }
+
+    function classeNivel(maximo) {
+        const valor = Math.round(maximo);
+        if (valor <= 60) return 'srv_normal';
+        if (valor <= 84) return 'srv_atencao';
+        return 'srv_critico';
+    }
+
+    const ROTULO_NIVEL = {
+        srv_normal: 'Normal',
+        srv_atencao: 'Atenção',
+        srv_critico: 'Crítico',
+        srv_semdados: 'Sem dados suficientes'
+    };
+
+    function formatarFaixaPeriodo(p) {
+        return `${rotuloHora(p.inicio).replace('h', 'h00')} - ${rotuloHora(p.fim).replace('h', 'h00')}`;
+    }
+    async function avaliarServidor(maquina) {
+        try {
+            const resposta = await fetch(`/cpu/previsao/${fkEmpresa}/${maquina.id}`);
+            if (!resposta.ok) throw new Error('Erro ' + resposta.status);
+            const linhas = await resposta.json();
+
+            if (linhas.length < 24) return { ...maquina, risco: null };
+
+            const periodos = calcularPeriodosPrevistos(linhas);
+            if (periodos.length === 0) return { ...maquina, risco: null };
+
+            const risco = periodos.reduce((m, p) => (p.maximo > m.maximo ? p : m));
+            return { ...maquina, risco };
+        } catch (erro) {
+            console.error('Falha ao avaliar o servidor ' + maquina.id + ':', erro);
+            return { ...maquina, risco: null };
+        }
+    }
+
+    function desenharServidores() {
+        const caixa = document.getElementById('listaServidores');
+
+        if (servidores.length === 0) {
+            caixa.innerHTML = '<span class="srv_vazio">Nenhuma máquina cadastrada</span>';
+            return;
+        }
+
+        caixa.innerHTML = servidores.map((s) => {
+            const nivel = s.risco ? classeNivel(s.risco.maximo) : 'srv_semdados';
+            const selecionado = s.id === idMaquina;
+
+            let info = 'Sem dados suficientes';
+            let dica = `${s.nome}: ${ROTULO_NIVEL[nivel]}`;
+
+            if (s.risco) {
+                const faixa = formatarFaixaPeriodo(s.risco);
+                const maximo = Math.round(s.risco.maximo);
+                info = `${faixa} · ${maximo}%`;
+                dica = `${ROTULO_NIVEL[nivel]}: pode chegar a ${maximo}% entre ${faixa}`;
+            }
+
+            return `
+            <button type="button"
+                    class="srv_chip ${nivel}${selecionado ? ' selecionado' : ''}"
+                    data-id="${s.id}"
+                    aria-pressed="${selecionado}"
+                    title="${escaparHtml(dica)}">
+                <span class="srv_nome">${escaparHtml(s.nome)}</span>
+                <span class="srv_info">${info}</span>
+            </button>`;
+        }).join('');
+    }
+
+    function marcarServidorSelecionado() {
+        document.querySelectorAll('#listaServidores .srv_chip').forEach((chip) => {
+            const selecionado = Number(chip.dataset.id) === idMaquina;
+            chip.classList.toggle('selecionado', selecionado);
+            chip.setAttribute('aria-pressed', selecionado);
+        });
+    }
+    document.getElementById('listaServidores').addEventListener('click', (e) => {
+        const chip = e.target.closest('.srv_chip');
+        if (!chip) return;
+
+        idMaquina = Number(chip.dataset.id);
+        marcarServidorSelecionado();
+        atualizarDashboard();
+    });
+
+    async function carregarMaquinas() {
+        const caixa = document.getElementById('listaServidores');
+
+        try {
+            const resposta = await fetch(`/maquinas/listarMaquinas/${fkEmpresa}`);
+            if (!resposta.ok) throw new Error('Erro ' + resposta.status);
+            const maquinas = await resposta.json();
+
+            if (maquinas.length === 0) {
+                servidores = [];
+                idMaquina = null;
+                desenharServidores();
+                atualizarDashboard();
+                return;
+            }
+            servidores = await Promise.all(
+                maquinas.map((m) => avaliarServidor({ id: m.id, nome: m.nome }))
+            );
+
+            servidores.sort((a, b) => {
+                if (!a.risco && !b.risco) return a.nome.localeCompare(b.nome);
+                if (!a.risco) return 1;
+                if (!b.risco) return -1;
+                return (a.risco.inicio - b.risco.inicio) || (b.risco.maximo - a.risco.maximo);
+            });
+
+            idMaquina = servidores[0].id;
+            desenharServidores();
+            atualizarDashboard();
+        } catch (erro) {
+            console.error('Falha ao carregar máquinas:', erro);
+            caixa.innerHTML = '<span class="srv_vazio">Erro ao carregar os servidores</span>';
+        }
+    }
+
     document.getElementById('selectFaixa').addEventListener('change', (e) => {
         desenharBoxplot(Number(e.target.value));
     });
 
-    document.getElementById('selectMaquina').addEventListener('change', (e) => {
-        idMaquina = Number(e.target.value);
-        atualizarDashboard();
-    });
 
     carregarMaquinas();
     window.addEventListener('load', () => Plotly.Plots.resize('Boxplot'));
