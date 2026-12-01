@@ -92,9 +92,12 @@ async function leiturasDeEnvio(empresa, instanciaEc2, capturas) {
     if (configuracoes.length !== 1) return [];
 
     const primeiraCaptura = Date.parse(capturas[0].capturado_em);
-    return executarConsulta(`SELECT valor, TIMESTAMPDIFF(SECOND, '1970-01-01 00:00:00', dt_hr_leitura) * 1000 AS instante
-        FROM leitura WHERE fk_config_maq = ? AND dt_hr_leitura BETWEEN ? AND ?
-        ORDER BY dt_hr_leitura, id`, [configuracoes[0].id, dataSql(primeiraCaptura - 30000), dataSql(capturas.at(-1).capturado_em)]);
+    const ultimaCaptura = Date.parse(capturas.at(-1).capturado_em);
+    // O Java grava pela hora do MySQL. A captura da EC2 usa instantes UTC.
+    return executarConsulta(`SELECT valor, UNIX_TIMESTAMP(dt_hr_leitura) * 1000 AS instante
+        FROM leitura WHERE fk_config_maq = ?
+          AND dt_hr_leitura BETWEEN FROM_UNIXTIME(? / 1000) AND FROM_UNIXTIME(? / 1000)
+        ORDER BY dt_hr_leitura, id`, [configuracoes[0].id, primeiraCaptura - 30000, ultimaCaptura]);
 }
 
 function calcularEnvio(anterior, atual, inicio, fim) {
