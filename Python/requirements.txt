@@ -2,7 +2,7 @@ DateTime==6.0
 getmac==0.9.6
 markdown-it-py==4.2.0
 mdurl==0.1.2
-mysql-connector==2.2.9
+mysql-connector-python
 psutil==7.2.2
 Pygments==2.21.0
 pytz==2026.5
@@ -12,3 +12,5 @@ python-dotenv==1.2.1
 slack-sdk==3.47.0
 boto3>=1.35,<2
 reportlab>=3.6,<5
+python-dotenv>=1.0.1
+fpdf2>=2.8.1

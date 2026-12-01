@@ -145,6 +145,16 @@ def identificar_tipo(tipo, nome):
     return (tipo or nome or "").strip().lower()
 
 
+def ajustar_codigo_ao_so(codigo):
+    """O banco pode ter o disco cadastrado como disk_usage("C:/") (Windows).
+    Em Linux esse caminho não existe, então troca pela raiz '/' (e vice-versa no Windows)."""
+    if os.name == "nt":
+        return codigo.replace('disk_usage("/")', 'disk_usage("C:/")').replace("disk_usage('/')", "disk_usage('C:/')")
+    for caminho in ('"C:/"', "'C:/'", '"C:\\\\"', "'C:\\\\'", '"C:\\"', "'C:\\'"):
+        codigo = codigo.replace(f"disk_usage({caminho})", 'disk_usage("/")')
+    return codigo
+
+
 def medir_latencia(codigo):
     """Latência em ms: média do tempo para abrir uma conexão TCP com 'host:porta' (ex.: 8.8.8.8:53).
     Usamos TCP em vez de ping (ICMP) porque o ping precisa de permissão de administrador."""
@@ -157,6 +167,14 @@ def medir_latencia(codigo):
                 tempos.append((t.perf_counter() - inicio) * 1000)
         except OSError:
             pass  # tentativa perdida (timeout / sem rede)
+    if not tempos and int(porta) != 443:
+        for _ in range(LATENCIA_TENTATIVAS):
+            inicio = t.perf_counter()
+            try:
+                with socket.create_connection((host, 443), timeout=LATENCIA_TIMEOUT):
+                    tempos.append((t.perf_counter() - inicio) * 1000)
+            except OSError:
+                pass
     if not tempos:
         raise ConnectionError(f"sem resposta de {host}:{porta}")
     return sum(tempos) / len(tempos)
@@ -280,7 +298,8 @@ def capturar():
         for l in cursor.fetchall():
             limites.setdefault(l["fk_componentes"], []).append(l)
 
-        agora = datetime.now()
+        cursor.execute("SELECT NOW() AS agora")
+        agora = cursor.fetchone()["agora"]
         leituras = []
         print(f"\n[blue]{agora:%H:%M:%S}[/blue]  máquina [bold]{mac}[/bold]")
         resumo_rede = coletar_conexoes() if any(c["biblioteca"] == "interno" for c in componentes) else None
@@ -304,7 +323,7 @@ def capturar():
                             continue
                     else:
                         espaco = {**vars(modulo), modulo.__name__: modulo}
-                        bruto = eval(codigo, {"__builtins__": {}}, espaco)
+                        bruto = eval(ajustar_codigo_ao_so(codigo), {"__builtins__": {}}, espaco)
 
                 unidade = (c["unidade_medida"] or "").strip()
                 valor = round(float(bruto) / BYTES.get(unidade.upper(), 1), 2)
@@ -316,8 +335,6 @@ def capturar():
                 leituras.append((valor, agora, c["cm_id"], nivel, c["nome"], unidade))
                 print(f"{c['nome']}: [bold {cor}]{valor} {unidade}[/bold {cor}] ({situacao})")
 
-            except Exception as erro:
-                print(f"[red]Falha ao capturar '{c['nome']}': {erro}[/red]")
             except Exception as erro:
                 print(f"[red]Falha ao capturar '{c['nome']}': {erro}[/red]")
 

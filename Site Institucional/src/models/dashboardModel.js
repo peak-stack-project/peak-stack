@@ -1,21 +1,32 @@
 var database = require("../database/config");
 
 // Última leitura (em %) de cada componente ATIVO das máquinas da empresa.
+// Usa LEFT JOIN para que todas as máquinas cadastradas da empresa entrem na contagem de disponibilidade,
+// e calcula `segundos` a partir da última leitura de qualquer componente ativo da máquina.
 function ultimasLeituras(idEmpresa, idMaquina) {
-    var filtroMaquina = idMaquina ? `AND m.id = ${idMaquina}` : "";
+    var filtroMaquina = idMaquina ? `AND m.id = ${Number(idMaquina)}` : "";
     var instrucaoSql = `
         SELECT m.id AS idMaquina, m.nome AS servidor, e.nome_fantasia AS empresa,
-               cc.tipo, l.valor, l.dt_hr_leitura, d.situacao,
-               TIMESTAMPDIFF(SECOND, l.dt_hr_leitura, NOW()) AS segundos
+               ult.tipo, ult.valor, ult.dt_hr_leitura, ult.situacao,
+               (
+                   SELECT TIMESTAMPDIFF(SECOND, MAX(l3.dt_hr_leitura), NOW())
+                   FROM config_maq cm3
+                   JOIN leitura l3 ON l3.fk_config_maq = cm3.id
+                   WHERE cm3.fk_maquina = m.id AND cm3.status_config = 'Ativo'
+               ) AS segundos
         FROM maquina m
         JOIN empresa e ON e.id = m.fk_empresa
-        JOIN config_maq cm ON cm.fk_maquina = m.id AND cm.status_config = 'Ativo'
-        JOIN componentes c ON c.id = cm.fk_componentes
-        JOIN configuracao_comp cc ON cc.id = c.fk_configuracao_comp AND cc.unidade_medida = '%'
-        JOIN leitura l ON l.fk_config_maq = cm.id
-        LEFT JOIN discretizada d ON d.fk_leitura = l.id
-        WHERE m.fk_empresa = ${idEmpresa} ${filtroMaquina}
-          AND l.id = (SELECT MAX(l2.id) FROM leitura l2 WHERE l2.fk_config_maq = cm.id);
+        LEFT JOIN (
+            SELECT cm.fk_maquina, cc.tipo, l.valor, l.dt_hr_leitura, d.situacao
+            FROM config_maq cm
+            JOIN componentes c ON c.id = cm.fk_componentes
+            JOIN configuracao_comp cc ON cc.id = c.fk_configuracao_comp AND cc.unidade_medida = '%'
+            JOIN leitura l ON l.fk_config_maq = cm.id
+              AND l.id = (SELECT MAX(l2.id) FROM leitura l2 WHERE l2.fk_config_maq = cm.id)
+            LEFT JOIN discretizada d ON d.fk_leitura = l.id
+            WHERE cm.status_config = 'Ativo'
+        ) AS ult ON ult.fk_maquina = m.id
+        WHERE m.fk_empresa = ${Number(idEmpresa)} ${filtroMaquina};
     `;
     return database.executar(instrucaoSql);
 }

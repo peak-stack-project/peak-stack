@@ -1,4 +1,3 @@
-const { autenticar } = require("../controllers/maquinasController");
 var database = require("../database/config");
 
 function cadastrarMaquina(nome,mac, nomeUsuario, so, idEmpresa) {
@@ -87,5 +86,96 @@ function atualizarStatusComponente(idMaquina, idConfigMaq, status) {
     return database.executar(instrucaoSql);
 }
 
+// Garante que os componentes padrão de latência (ms) e segurança de rede (biblioteca 'interno')
+// existam no banco mesmo quando o volume foi criado com uma versão antiga do script SQL.
+function garantirCatalogoRede() {
+    var sqlConfigLatencia = `
+        INSERT INTO configuracao_comp (tipo, unidade_medida, biblioteca, codigo)
+        SELECT 'Rede', 'ms', 'socket', '8.8.8.8:53' FROM DUAL
+        WHERE NOT EXISTS (
+            SELECT 1 FROM configuracao_comp
+            WHERE tipo = 'Rede' AND unidade_medida = 'ms' AND biblioteca = 'socket'
+        );`;
+
+    var sqlCompLatencia = `
+        INSERT INTO componentes (nome, fk_configuracao_comp)
+        SELECT 'Latência de rede (ms)', cc.id
+        FROM configuracao_comp cc
+        WHERE cc.tipo = 'Rede' AND cc.unidade_medida = 'ms' AND cc.biblioteca = 'socket'
+          AND NOT EXISTS (
+              SELECT 1 FROM componentes c WHERE c.fk_configuracao_comp = cc.id
+          )
+        LIMIT 1;`;
+
+    var sqlConfigInterno = `
+        INSERT INTO configuracao_comp (tipo, unidade_medida, biblioteca, codigo)
+        SELECT v.tipo, v.unidade_medida, 'interno', v.codigo
+        FROM (
+            SELECT 'Conexões' AS tipo, 'conexões' AS unidade_medida, 'total' AS codigo
+            UNION ALL SELECT 'Conexões', 'conexões', 'established'
+            UNION ALL SELECT 'Conexões', 'conexões', 'time_wait'
+            UNION ALL SELECT 'Conexões', 'conexões', 'close_wait'
+            UNION ALL SELECT 'Conexões', 'conexões', 'syn_recv'
+            UNION ALL SELECT 'Conexões', 'conexões', 'novas_conexoes'
+            UNION ALL SELECT 'Portas',   'portas',   'portas_abertas'
+            UNION ALL SELECT 'Portas',   'portas',   'portas_novas'
+            UNION ALL SELECT 'Rede',     'Mbps',     'download_mbps'
+            UNION ALL SELECT 'Rede',     'Mbps',     'upload_mbps'
+            UNION ALL SELECT 'Rede',     'pacotes',  'erros'
+            UNION ALL SELECT 'Rede',     'pacotes',  'descartados'
+        ) AS v
+        WHERE NOT EXISTS (
+            SELECT 1 FROM configuracao_comp cc
+            WHERE cc.biblioteca = 'interno' AND cc.codigo = v.codigo
+        );`;
+
+    var sqlCompInterno = `
+        INSERT INTO componentes (nome, fk_configuracao_comp)
+        SELECT CASE cc.codigo
+                 WHEN 'total'          THEN 'Conexões ativas'
+                 WHEN 'established'    THEN 'Conexões estabelecidas'
+                 WHEN 'time_wait'      THEN 'Conexões em TIME_WAIT'
+                 WHEN 'close_wait'     THEN 'Conexões em CLOSE_WAIT'
+                 WHEN 'syn_recv'       THEN 'Conexões em SYN_RECV'
+                 WHEN 'novas_conexoes' THEN 'Novas conexões'
+                 WHEN 'portas_abertas' THEN 'Portas abertas'
+                 WHEN 'portas_novas'   THEN 'Portas novas'
+                 WHEN 'download_mbps'  THEN 'Download da rede'
+                 WHEN 'upload_mbps'    THEN 'Upload da rede'
+                 WHEN 'erros'          THEN 'Erros de pacotes'
+                 ELSE 'Pacotes descartados'
+               END,
+               cc.id
+        FROM configuracao_comp cc
+        WHERE cc.biblioteca = 'interno'
+          AND NOT EXISTS (
+              SELECT 1 FROM componentes c WHERE c.fk_configuracao_comp = cc.id
+          );`;
+
+    return database.executar(sqlConfigLatencia)
+        .then(function () { return database.executar(sqlCompLatencia); })
+        .then(function () { return database.executar(sqlConfigInterno); })
+        .then(function () { return database.executar(sqlCompInterno); });
+}
+
+// Catálogo de todos os componentes cadastrados no banco (usado nos selects da tela de Máquinas).
+// Assim o front não depende de ids fixos, que mudam de um banco para outro.
+function listarCatalogoComponentes() {
+    var instrucaoSql = `
+        SELECT c.id AS idComponente, c.nome AS nomeComponente,
+               cc.tipo, cc.unidade_medida, cc.biblioteca, cc.codigo
+        FROM componentes c
+        JOIN configuracao_comp cc ON cc.id = c.fk_configuracao_comp
+        ORDER BY CASE
+                     WHEN cc.biblioteca = 'interno' THEN 2
+                     WHEN cc.tipo = 'Rede' THEN 1
+                     ELSE 0
+                 END,
+                 cc.tipo, c.id;`;
+    return garantirCatalogoRede().then(function () {
+        return database.executar(instrucaoSql);
+    });
+}
+
 module.exports = { cadastrarMaquina, cadastrarComponente, listar, listarMaquinas, buscarMaquinaPorId, atualizarMaquina,
-    buscarDadosMaquina, listarComponentesMaquina, atualizarDadosMaquina, atualizarStatusComponente };
+    buscarDadosMaquina, listarComponentesMaquina, atualizarDadosMaquina, atualizarStatusComponente, listarCatalogoComponentes };

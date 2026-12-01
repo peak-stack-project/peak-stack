@@ -4,241 +4,178 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PeakStack | Dashboard</title>
-    <link rel="icon" href="./assets/react.png" />
+    <title>PeakStack | Central de Ocorrências</title>
+    <link rel="icon" href="./assets/react.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="./css/dashboard.css">
+    <link rel="stylesheet" href="./css/central_ocorrencias.css">
     <script src="./js/sessao.js" defer></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="./js/central_ocorrencias.js" defer></script>
 </head>
 
-<body class="corpo_dashboard" onload="carregando()">
+<body class="corpo_dashboard corpo_ocorrencias" onload="carregando()">
     <aside class="menu_lateral">
-        <a class="marca marca_lateral">
-            <img class="marca_icone" src="./assets/Design sem nome.png" alt="" />
+        <a class="marca marca_lateral" href="./dashboard_visao_geral.html">
+            <img class="marca_icone" src="./assets/Design sem nome.png" alt="">
             <span>PeakStack</span>
         </a>
+
         <div class="menu_grupo">
             <span class="menu_rotulo">Menu</span>
             <div class="menu_item_drop">
-                <a class="ativo dropbtn" href="./dashboard_visao_geral.html">Ocorrências</a>
-                <button type="button" class="menu_drop_botao" id="btn_drop_dash" aria-expanded="true"
+                <a class="dropbtn" href="./dashboard_visao_geral.html">Visão geral</a>
+                <button type="button" class="menu_drop_botao aberto" id="btn_drop_dash" aria-expanded="true"
                     aria-controls="submenu_dash" aria-label="Mostrar outras dashboards">▾</button>
             </div>
-            <div class="menu_submenu" id="submenu_dash">
-                <a href="./dashboard_visao_geral.html">Visão Geral</a>
+            <div class="menu_submenu aberto" id="submenu_dash">
+                <a href="./dashboardCPU.html">CPU</a>
                 <a href="./dashboardRede.html">Rede</a>
-                <a href="./dashboard_ram.html">RAM</a>
+                <a href="./dashboardRAM.html">RAM</a>
                 <a href="./previsao_saturacao.html">Disco</a>
+                <a class="ativo" href="./dashboardOcorrencias.html">Ocorrências</a>
             </div>
             <a href="./alertas.html">Alertas</a>
             <a href="./máquinas.html" id="tela_maquinas">Máquinas</a>
             <a href="./cadastro_usuarios.html" id="tela_usuarios">Usuários</a>
-            <a href="https://sptech-team-nk7ofb6h.atlassian.net/servicedesk/customer/portal/1" >Chamado</a>
+            <a href="https://sptech-team-nk7ofb6h.atlassian.net/servicedesk/customer/portal/1" target="_blank"
+                rel="noopener">Chamado</a>
         </div>
+
         <div class="menu_lateral_rodape">
-            <span class="menu_grupo">
+            <div class="menu_grupo">
                 <a href="./index.html">Sair</a>
-            </span>
-            <!-- <button id="btn_logout" class="botao botao_lateral" onclick="limparSessao()">
-                Sair
-            </button> -->
+            </div>
         </div>
     </aside>
-    <main class="conteudo_dashboard">
 
-        <header class="topo_dashboard">
-
+    <main class="conteudo_dashboard conteudo_ocorrencias">
+        <header class="oc_topo">
             <div>
-                <span class="etiqueta">PeakStack</span>
-                <h1>Monitoramento</h1>
+                <h1>PeakStack · Central de Ocorrências</h1>
+                <p>Roberto Queiroz · Gestor de Infraestrutura · Abertura de bilheteria em andamento</p>
             </div>
-
+            <div class="oc_atualizacao"><span class="oc_ponto_online"></span> Atualizado há <strong
+                    id="ultima_atualizacao">3 s</strong> (near real-time) · Janela de contexto: 24 h</div>
         </header>
 
-        <section class="kpis_monitoramento">
-
-            <div class="kpi_card">
-
-                <div class="kpi_icone"></div>
-
-                <div>
-                    <span>Disponibilidade de Sistema</span>
-                    <strong id="kpi_disp">--</strong>
-                    <small>Máquinas respondendo agora</small>
-                </div>
-
-            </div>
-
-
-            <div class="kpi_card">
-
-                <div class="kpi_icone verde"></div>
-
-                <div>
-                    <span>Máquina Crítica</span>
-                    <strong id="kpi_critica">--</strong>
-                    <small id="kpi_critica_motivo"></small>
-                </div>
-
-            </div>
-
-
-            <div class="kpi_card">
-
-                <div class="kpi_icone amarelo"></div>
-
-                <div>
-                    <span>Alertas Ativos</span>
-                    <strong id="kpi_alertas">--</strong>
-                    <small id="kpi_alertas_detalhe"></small>
-                </div>
-
-            </div>
-
-
-            <div class="kpi_card">
-
-                <div class="kpi_icone"></div>
-
-                <div>
-                    <span>Previsão de Esgotamento</span>
-                    <strong id="kpi_previsao">--</strong>
-                    <small>Tempo estimado para disco lotar (SRV-DB-01)</small>
-                </div>
-
-            </div>
-
+        <section class="oc_kpis" aria-label="Resumo das ocorrências">
+            <article class="oc_kpi">
+                <span>Ocorrências abertas</span>
+                <strong id="total_abertas">0</strong>
+            </article>
+            <article class="oc_kpi oc_kpi_critica">
+                <span>Críticas (P1)</span>
+                <strong id="total_criticas">0</strong>
+            </article>
+            <article class="oc_kpi">
+                <span>Em investigação</span>
+                <strong id="total_investigacao">0</strong>
+            </article>
+            <article class="oc_kpi">
+                <span>Resolvidas</span>
+                <strong id="total_resolvidas">0</strong>
+            </article>
         </section>
 
-
-        <section class="graficos_dashboard">
-
-            <section class="area_monitoramento_vazia">
-
-                <div class="grafico_monitoramento">
-
-                    <h2>Saúde do sistema</h2>
-
-                    <div class="grafico_container">
-                        <canvas id="graficoCpu"></canvas>
-                    </div>
-
+        <section class="oc_filtros" aria-label="Filtros de ocorrências">
+            <div class="oc_filtro_grupo">
+                <span class="oc_filtro_rotulo">Prioridade</span>
+                <div class="oc_opcoes" id="filtro_prioridade">
+                    <button class="oc_filtro ativo" data-value="Todas" aria-pressed="true">Todas</button>
+                    <button class="oc_filtro" data-value="P1" aria-pressed="false">P1 Crítica</button>
+                    <button class="oc_filtro" data-value="P2" aria-pressed="false">P2 Alta</button>
                 </div>
+            </div>
+            <div class="oc_filtro_grupo">
+                <label class="oc_filtro_rotulo" for="filtro_situacao">Situação</label>
+                <select id="filtro_situacao" class="oc_select">
+                    <option value="Todas">Todas</option>
+                    <option value="Pendente">Pendente</option>
+                    <option value="Em investigação">Em investigação</option>
+                    <option value="Resolvida">Resolvida</option>
+                </select>
+            </div>
+            <div class="oc_filtro_grupo">
+                <label class="oc_filtro_rotulo" for="filtro_servidor">Servidor</label>
+                <select id="filtro_servidor" class="oc_select">
+                    <option value="Todos">Todos os servidores</option>
+                </select>
+            </div>
+        </section>
 
+        <section class="oc_conteudo">
+            <section class="oc_tabela_card">
+                <div class="oc_titulo_secao">
+                    <h2>Ocorrências ordenadas por prioridade real</h2>
+                    <span id="contador_resultados">0 ocorrências</span>
+                </div>
+                <div class="oc_tabela_scroll">
+                    <table class="oc_tabela">
+                        <thead>
+                            <tr>
+                                <th>Prior.</th>
+                                <th>Servidor</th>
+                                <th>Ocorrência</th>
+                                <th>Situação</th>
+                                <th>Aberta</th>
+                            </tr>
+                        </thead>
+                        <tbody id="lista_ocorrencias"></tbody>
+                    </table>
+                    <div class="oc_vazio" id="mensagem_vazia" hidden>Nenhuma ocorrência encontrada para os filtros
+                        selecionados.</div>
+                </div>
             </section>
 
-            <div class="card_status">
-
-                <h2>Status dos servidores</h2>
-
-                <span class="subtitulo">
-                    Distribuição atual
-                </span>
-
-                <div class="status_conteudo">
-
-                    <div class="grafico_pizza">
-                        <canvas id="graficoStatus"></canvas>
-                    </div>
-
-                    <div class="legenda_status">
-
-                        <div>
-                            <span class="bolinha azul"></span>
-                            Normal
-                        </div>
-
-                        <div>
-                            <span class="bolinha laranja"></span>
-                            Atenção
-                        </div>
-
-                        <div>
-                            <span class="bolinha vermelho"></span>
-                            Critico
-                        </div>
-
-                    </div>
-
-                </div>
-
-            </div>
-
-        </section>
-
-
-
-        <section class="painel_inferior">
-
-            <section class="ranking_monitoramento">
-
-                <div class="titulo_ranking">
+            <aside class="oc_detalhe_card" id="painel_detalhe" aria-live="polite">
+                <div class="oc_detalhe_topo">
                     <div>
-                        <h2>Ranking de uso — Máquinas</h2>
-                        <span>Servidores ordenados por carga atual</span>
+                        <h2 id="detalhe_servidor">Selecione uma ocorrência</h2>
+                        <span class="oc_badge prioridade-p1" id="detalhe_prioridade">P1</span>
                     </div>
-
-                    <span class="tempo_real">Ultima Leitura</span>
+                    <span class="oc_contexto">Gravidade · Impacto · Urgência</span>
                 </div>
 
-                <div class="tabela_monitoramento" id="tabela_ranking">
-
-                    <div class="linha_tabela cabecalho">
-                        <span>#</span>
-                        <span>Servidor</span>
-                        <span>Empresa</span>
-                        <span>CPU</span>
-                        <span>RAM</span>
-                        <span>Disco</span>
-                        <span>Status</span>
-                    </div>
-                </div>
-            </section>
-
-
-            <section class="card_disco">
-
-                <h2>Uso de disco por servidor</h2>
-                <span class="subtitulo">Capacidade utilizada atualmente</span>
-
-                <div class="grafico_disco_container">
-                    <canvas id="graficoDisco"></canvas>
+                <div class="oc_metricas">
+                    <div class="oc_metrica"><span>CPU</span><strong id="detalhe_cpu">--</strong></div>
+                    <div class="oc_metrica"><span>RAM</span><strong id="detalhe_ram">--</strong></div>
+                    <div class="oc_metrica"><span>Pacotes perdidos</span><strong id="detalhe_pacotes">--</strong></div>
+                    <div class="oc_metrica"><span>Latência</span><strong id="detalhe_latencia">--</strong></div>
+                    <div class="oc_metrica"><span>Req/s</span><strong id="detalhe_reqs">--</strong></div>
+                    <div class="oc_metrica"><span>SLA</span><strong id="detalhe_sla">--</strong></div>
                 </div>
 
-            </section>
+                <section class="oc_bloco_detalhe">
+                    <h3>Justificativa do alerta</h3>
+                    <p id="detalhe_justificativa">Selecione uma linha da tabela para visualizar os detalhes.</p>
+                </section>
+                <section class="oc_bloco_detalhe">
+                    <h3>Possíveis causas</h3>
+                    <ul id="detalhe_causas"></ul>
+                </section>
+                <section class="oc_bloco_detalhe">
+                    <h3>Recomendações técnicas</h3>
+                    <ul id="detalhe_recomendacoes"></ul>
+                </section>
+                <section class="oc_bloco_detalhe">
+                    <h3>Histórico (últimas 24 h)</h3>
+                    <p class="oc_historico" id="detalhe_historico">Sem eventos registrados.</p>
+                </section>
 
+                <div class="oc_acoes">
+                    <label class="sr-only" for="responsavel_ocorrencia">Responsável</label>
+                    <select id="responsavel_ocorrencia" class="oc_select oc_select_acao">
+                        <option value="">Responsável ▾</option>
+                    </select>
+                    <button class="oc_botao oc_botao_secundario" id="btn_investigar">Em investigação</button>
+                    <button class="oc_botao oc_botao_principal" id="btn_resolver">Marcar como resolvida</button>
+                </div>
+                <p class="oc_feedback" id="feedback_acao" role="status"></p>
+            </aside>
         </section>
-
-
     </main>
-
-    <script src="./js/dashboard_geral.js"></script>
-    <script src="./js/menu_dropdown.js"></script>
-
 </body>
 
 </html>
-<script>
-    const telaMaquina = document.getElementById("tela_maquinas");
-    const telaUsuarios = document.getElementById("tela_usuarios");
-
-    function carregando() {
-        if (sessionStorage.FKCARGO_USUARIO == 2) {
-            telaMaquina.style.display = "none";
-            telaUsuarios.style.display = "none";
-        } else if (sessionStorage.FKCARGO_USUARIO == 3) {
-            telaUsuarios.style.display = "none";
-        }
-    }
-
-    const btnDrop = document.getElementById("btn_drop_dash");
-    const submenu = document.getElementById("submenu_dash");
-
-    btnDrop.addEventListener("click", () => {
-        const abriu = submenu.classList.toggle("aberto");
-        btnDrop.classList.toggle("aberto", abriu);
-        btnDrop.setAttribute("aria-expanded", abriu);
-    });
-</script>

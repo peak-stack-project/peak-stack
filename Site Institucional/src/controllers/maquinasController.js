@@ -222,7 +222,18 @@ function atualizarMaquinaCompleta(req, res) {
         });
 }
 
+// GET /maquinas/componentes -> catálogo de componentes que podem ser adicionados a uma máquina
+function listarCatalogoComponentes(req, res) {
+    maquinasModel.listarCatalogoComponentes()
+        .then(function (resultado) { res.json(resultado); })
+        .catch(function (erro) {
+            console.log(erro);
+            res.status(500).json(erro.sqlMessage);
+        });
+}
+
 module.exports = {
+  listarCatalogoComponentes,
   detalheMaquina,
   atualizarMaquinaCompleta,
   cadastrarMaquina,

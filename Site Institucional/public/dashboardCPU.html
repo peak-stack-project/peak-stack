@@ -10,8 +10,9 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="./js/sessao.js" defer></script>
     <link rel="stylesheet" href="./css/dashboard.css">
-    <link rel="stylesheet" href="css/cpu.css">
+    <link rel="stylesheet" href="./css/cpu.css">
     <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+
 </head>
 
 <body>
@@ -24,18 +25,21 @@
             <div class="menu_grupo">
                 <span class="menu_rotulo">Menu</span>
                 <div class="menu_item_drop">
-                    <a href="./dashboardCPU.html" class="ativo dropbtn">CPU</a>
-                    <button type="button" class="menu_drop_botao" id="btn_drop_dash" aria-expanded="false"
+                    <a class="dropbtn" href="./dashboard_visao_geral.html">Visão geral</a>
+                    <button type="button" class="menu_drop_botao aberto" id="btn_drop_dash" aria-expanded="true"
                         aria-controls="submenu_dash" aria-label="Mostrar outras dashboards">▾</button>
                 </div>
-                <div class="menu_submenu" id="submenu_dash">
-                    <a href="./dashboard_visao_geral.html">Visão geral</a>
+                <div class="menu_submenu aberto" id="submenu_dash">
+                    <a class="ativo" href="./dashboardCPU.html">CPU</a>
+                    <a href="./dashboardRede.html">Rede</a>
                     <a href="./dashboardRAM.html">RAM</a>
-                    <a href="./dashboard_disco.html">Disco</a>
+                    <a href="./previsao_saturacao.html">Disco</a>
+                    <a href="./dashboardOcorrencias.html">Ocorrências</a>
                 </div>
                 <a href="./alertas.html">Alertas</a>
                 <a href="./máquinas.html" id="tela_maquinas">Máquinas</a>
                 <a href="./cadastro_usuarios.html" id="tela_usuarios">Usuários</a>
+                <a href="https://sptech-team-nk7ofb6h.atlassian.net/servicedesk/customer/portal/1" >Chamado</a>
             </div>
             <div class="menu_lateral_rodape">
                 <span class="menu_grupo">
@@ -49,7 +53,7 @@
 
         <main class="conteudo_dashboard">
 
-            <header class="cabecalho_dashboard">
+            <header class="topo_dashboard">
                 <div>
                     <span class="etiqueta">PeakStack</span>
                     <h1>Monitoramento de CPU</h1>
@@ -71,7 +75,7 @@
                     <div>
                         <p>Faixa horária mais estável</p>
                         <h2 id="kpi_estabilidade">--</h2>
-                        <span>Menor variação de CPU nos últimos 30 dias</span>
+                        <span id="kpi_estabilidade_detalhe">Menor variação de CPU nos últimos 30 dias</span>
                     </div>
                 </div>
 
@@ -82,7 +86,7 @@
                     <div>
                         <p>Horário de maior pico registrado</p>
                         <h2 id="kpi_maior_pico">--</h2>
-                        <span>Maior utilização registrada nos últimos 30 dias</span>
+                        <span id="kpi_maior_pico_detalhe">Maior utilização registrada nos últimos 30 dias</span>
                     </div>
                 </div>
 
@@ -113,7 +117,7 @@
             <section class="graficos_dashboard">
                 <div class="grafico_monitoramento card_boxplot">
                     <div class="boxplot_cabecalho">
-                        <h2>Variação do uso de CPU por horário</h2>
+                        <h2>Variação do uso de CPU por horário nos últimos 30 dias</h2>
                         <select id="selectFaixa">
                             <option value="0">00h até 06h</option>
                             <option value="6">06h até 12h</option>
@@ -124,18 +128,21 @@
                     <div id="Boxplot"></div>
                 </div>
 
-                <div class="grafico_monitoramento">
+                <div class="grafico_monitoramento card_chart">
                     <h2>Previsão de utilização da CPU</h2>
-                    <canvas id="graficoPrevisaoCPU"></canvas>
+                    <div class="chart_area">
+                        <canvas id="graficoPrevisaoCPU"></canvas>
+                        <p class="grafico_mensagem" id="previsaoMensagem" hidden></p>
+                    </div>
                 </div>
 
             </section>
 
             <section class="graficos_dashboard">
 
-                <div class="grafico_monitoramento">
+                <div class="grafico_monitoramento card_ranking">
                     <h2>Horários com maior frequência de CPU elevada</h2>
-                    <canvas id="graficoRankingCPU"></canvas>
+                    <ul class="lista_ranking" id="listaRankingCPU"></ul>
                 </div>
 
                 <div class="grafico_monitoramento">
@@ -156,6 +163,8 @@
     const submenu = document.getElementById("submenu_dash");
     const fkEmpresa = sessionStorage.FKEMPRESA_USUARIO;
     console.log(fkEmpresa);
+    const HORAS_PREVISAO = 6;
+    let graficoPrevisao = null;
 
 
     btnDrop.addEventListener("click", () => {
@@ -164,6 +173,322 @@
         btnDrop.setAttribute("aria-expanded", abriu);
     });
     let idMaquina = null;
+
+    function formatarFaixaHora(h) {
+        const ini = String(h).padStart(2, '0');
+        const fim = String((h + 1) % 24).padStart(2, '0');
+        return `${ini}h00 - ${fim}h00`;
+    }
+
+    function regressaoLinear(x, y) {
+        const n = y.length;
+        const somaX = x.reduce((s, v) => s + v, 0);
+        const somaY = y.reduce((s, v) => s + v, 0);
+        const somaXY = x.reduce((s, v, i) => s + v * y[i], 0);
+        const somaXX = x.reduce((s, v) => s + v * v, 0);
+
+        const divisor = n * somaXX - somaX ** 2;
+        if (divisor === 0) return null;
+
+        const b = (n * somaXY - somaX * somaY) / divisor;
+        const a = (somaY - b * somaX) / n;
+        const mediaY = somaY / n;
+        const ssTotal = y.reduce((s, v) => s + (v - mediaY) ** 2, 0);
+        const ssRes = y.reduce((s, v, i) => s + (v - (a + b * x[i])) ** 2, 0);
+        const r2 = ssTotal === 0 ? 1 : 1 - ssRes / ssTotal;
+        const desvio = n > 2 ? Math.sqrt(ssRes / (n - 2)) : 0;
+
+        return { a, b, r2, desvio, prever: (xi) => a + b * xi };
+    }
+
+    function rotuloHora(data) {
+        return String(data.getHours()).padStart(2, '0') + 'h';
+    }
+
+    function formatarNumero(valor) {
+        return valor.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+    }
+
+    function dataDoDia(texto) {
+        return new Date(texto + 'T00:00:00');
+    }
+
+    function inicioDoDia(data) {
+        return new Date(data.getFullYear(), data.getMonth(), data.getDate());
+    }
+
+    async function carregarPrevisaoCPU() {
+        const mensagem = document.getElementById('previsaoMensagem');
+
+        function mostrarMensagem(texto) {
+            if (graficoPrevisao) {
+                graficoPrevisao.destroy();
+                graficoPrevisao = null;
+            }
+            mensagem.textContent = texto;
+            mensagem.hidden = false;
+        }
+
+        if (!idMaquina) {
+            return mostrarMensagem('Selecione um servidor');
+        }
+
+        try {
+            const resposta = await fetch(`/cpu/previsao/${fkEmpresa}/${idMaquina}`);
+            if (!resposta.ok) throw new Error('Erro ' + resposta.status);
+            const linhas = await resposta.json();
+            if (linhas.length < 24) {
+                return mostrarMensagem('Dados insuficientes nos últimos 30 dias para gerar a previsão');
+            }
+            const dia0 = dataDoDia(linhas[0].dia);
+            const indiceDia = (data) => Math.round((inicioDoDia(data) - dia0) / 86400000);
+
+            const porHora = {};
+            linhas.forEach(l => {
+                if (!porHora[l.hora]) porHora[l.hora] = [];
+                porHora[l.hora].push({ x: indiceDia(dataDoDia(l.dia)), y: l.media_cpu });
+            });
+            const proxima = new Date();
+            proxima.setMinutes(0, 0, 0);
+            proxima.setHours(proxima.getHours() + 1);
+
+            const labels = [];
+            const faixas = [];
+            const previsoes = [];
+            const minimos = [];
+            const maximos = [];
+
+            for (let i = 0; i < HORAS_PREVISAO; i++) {
+                const inicio = new Date(proxima.getTime() + i * 3600000);
+                const fim = new Date(inicio.getTime() + 3600000);
+
+                labels.push(rotuloHora(inicio));
+                faixas.push(`${rotuloHora(inicio).replace('h', 'h00')} - ${rotuloHora(fim).replace('h', 'h00')}`);
+                const pontos = porHora[inicio.getHours()] || [];
+                let valor = null;
+                let minimo = null;
+                let maximo = null;
+
+                if (pontos.length >= 3) {
+                    const modelo = regressaoLinear(pontos.map(p => p.x), pontos.map(p => p.y));
+                    if (modelo) {
+                        const previsto = Math.min(100, Math.max(0, modelo.prever(indiceDia(inicio))));
+                        valor = Number(previsto.toFixed(2));
+                        minimo = Number(Math.max(0, previsto - modelo.desvio).toFixed(2));
+                        maximo = Number(Math.min(100, previsto + modelo.desvio).toFixed(2));
+                    }
+                }
+
+                previsoes.push(valor);
+                minimos.push(minimo);
+                maximos.push(maximo);
+            }
+
+            if (previsoes.every(v => v === null)) {
+                return mostrarMensagem('Não foi possível calcular a previsão com os dados disponíveis');
+            }
+
+            mensagem.hidden = true;
+            if (graficoPrevisao) graficoPrevisao.destroy();
+
+            graficoPrevisao = new Chart(document.getElementById('graficoPrevisaoCPU'), {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'Máximo esperado',
+                            data: maximos,
+                            borderColor: '#ef4444',
+                            backgroundColor: '#ef4444',
+                            borderWidth: 2,
+                            borderDash: [6, 4],
+                            pointRadius: 3,
+                            tension: 0.25
+                        },
+                        {
+                            label: 'CPU prevista',
+                            data: previsoes,
+                            borderColor: '#2b65ca',
+                            backgroundColor: '#2b65ca',
+                            borderWidth: 3,
+                            pointRadius: 4,
+                            tension: 0.25
+                        },
+                        {
+                            label: 'Mínimo esperado',
+                            data: minimos,
+                            borderColor: '#22a06b',
+                            backgroundColor: '#22a06b',
+                            borderWidth: 2,
+                            borderDash: [6, 4],
+                            pointRadius: 3,
+                            tension: 0.25
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    scales: {
+                        y: {
+                            min: 0,
+                            max: 100,
+                            title: {
+                                display: true,
+                                text: 'CPU (%)',
+                                font: {
+                                    family: 'Inter',
+                                    size: 11,
+                                    weight: '500'
+                                },
+                                color: '#66666f'
+                            },
+                            ticks: {
+                                font: {
+                                    family: 'Inter',
+                                    size: 10
+                                },
+                                color: '#66666f'
+                            }
+                        },
+                        x: {
+                            ticks: {
+                                font: {
+                                    family: 'Inter',
+                                    size: 10
+                                },
+                                color: '#66666f'
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'top',
+                            labels: {
+                                usePointStyle: true,
+                                pointStyle: 'line',
+                                font: {
+                                    family: 'Inter',
+                                    size: 10,
+                                    weight: '500'
+                                },
+                                color: '#66666f'
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                title: (itens) => faixas[itens[0].dataIndex],
+                                label: (ctx) => `${ctx.dataset.label}: ${formatarNumero(ctx.parsed.y)}%`
+                            }
+                        }
+                    }
+                }
+            });
+        } catch (erro) {
+            console.error('Falha ao carregar previsão de CPU:', erro);
+            mostrarMensagem('Erro ao carregar a previsão');
+        }
+    }
+
+    async function carregarRankingCpuElevada() {
+        const lista = document.getElementById('listaRankingCPU');
+
+        if (!idMaquina) {
+            lista.innerHTML = '<li class="ranking_vazio">Selecione um servidor</li>';
+            return;
+        }
+
+        try {
+            const resposta = await fetch(`/cpu/ranking/cpu-elevada/${fkEmpresa}/${idMaquina}`);
+            if (!resposta.ok) throw new Error('Erro ' + resposta.status);
+            const ranking = await resposta.json();
+
+            if (ranking.length === 0) {
+                lista.innerHTML = '<li class="ranking_vazio">Nenhuma leitura de CPU elevada nos últimos 30 dias</li>';
+                return;
+            }
+
+            lista.innerHTML = ranking
+                .map((item, i) => `
+                <li title="${item.qtd_elevadas} leituras elevadas">
+                    <span>${i + 1}º</span>
+                    <span>-</span>
+                    <span>Horário: ${formatarFaixaHora(item.hora)}</span>
+                </li>`)
+                .join('');
+        } catch (erro) {
+            console.error('Falha ao carregar ranking de CPU elevada:', erro);
+            lista.innerHTML = '<li class="ranking_vazio">Erro ao carregar o ranking</li>';
+        }
+    }
+
+    async function carregarKpiEstabilidade() {
+        const titulo = document.getElementById('kpi_estabilidade');
+        const detalhe = document.getElementById('kpi_estabilidade_detalhe');
+
+        if (!idMaquina) {
+            titulo.textContent = '--';
+            detalhe.textContent = 'Selecione um servidor';
+            return;
+        }
+
+        try {
+            const resposta = await fetch(`/cpu/kpi/mais-estavel/${fkEmpresa}/${idMaquina}`);
+            if (!resposta.ok) throw new Error('Erro ' + resposta.status);
+            const estavel = await resposta.json();
+
+            if (!estavel) {
+                titulo.textContent = '--';
+                detalhe.textContent = 'Dados insuficientes nos últimos 30 dias';
+                return;
+            }
+
+            const media = estavel.media.toLocaleString('pt-BR');
+            const desvio = estavel.desvio_padrao.toLocaleString('pt-BR');
+
+            titulo.textContent = formatarFaixaHora(estavel.hora);
+            detalhe.textContent = `Média de ${media}% · Desvio padrão de ${desvio}`;
+        } catch (erro) {
+            console.error('Falha ao carregar KPI de estabilidade:', erro);
+            titulo.textContent = '--';
+            detalhe.textContent = 'Erro ao carregar o KPI';
+        }
+    }
+
+    async function carregarKpiMaiorPico() {
+        const titulo = document.getElementById('kpi_maior_pico');
+        const detalhe = document.getElementById('kpi_maior_pico_detalhe');
+
+        if (!idMaquina) {
+            titulo.textContent = '--';
+            detalhe.textContent = 'Selecione um servidor';
+            return;
+        }
+
+        try {
+            const resposta = await fetch(`/cpu/kpi/maior-pico/${fkEmpresa}/${idMaquina}`);
+            if (!resposta.ok) throw new Error('Erro ' + resposta.status);
+            const pico = await resposta.json();
+
+            if (!pico) {
+                titulo.textContent = '--';
+                detalhe.textContent = 'Sem leituras de CPU nos últimos 30 dias';
+                return;
+            }
+
+            titulo.textContent = formatarFaixaHora(pico.hora_pico);
+            detalhe.textContent = `${pico.maior_utilizacao}% em ${pico.momento_exato}`;
+        } catch (erro) {
+            console.error('Falha ao carregar KPI de maior pico:', erro);
+            titulo.textContent = '--';
+            detalhe.textContent = 'Erro ao carregar o KPI';
+        }
+    }
+
+
 
     function formatarHora(h) {
         return String(h % 24).padStart(2, '0') + 'h';
@@ -180,7 +505,7 @@
             if (maquinas.length === 0) {
                 select.innerHTML = '<option value="">Nenhuma máquina</option>';
                 idMaquina = null;
-                desenharBoxplot(Number(document.getElementById('selectFaixa').value));
+                atualizarDashboard();
                 return;
             }
 
@@ -189,7 +514,7 @@
                 .join('');
 
             idMaquina = Number(select.value);
-            desenharBoxplot(Number(document.getElementById('selectFaixa').value));
+            atualizarDashboard();
         } catch (erro) {
             console.error('Falha ao carregar máquinas:', erro);
             select.innerHTML = '<option value="">Erro ao carregar</option>';
@@ -231,7 +556,11 @@
             margin: { t: 8, b: 36, l: 44, r: 10 },
             paper_bgcolor: 'rgba(0,0,0,0)',
             plot_bgcolor: 'rgba(0,0,0,0)',
-            font: { family: 'Inter, Arial, sans-serif' }
+            font: {
+                family: 'Inter, Arial, sans-serif',
+                size: 10,
+                color: '#66666f'
+            }
         };
 
         Plotly.react('Boxplot', traces, layout, { responsive: true, displayModeBar: false });
@@ -243,9 +572,17 @@
 
     document.getElementById('selectMaquina').addEventListener('change', (e) => {
         idMaquina = Number(e.target.value);
-        desenharBoxplot(Number(document.getElementById('selectFaixa').value));
+        atualizarDashboard();
     });
 
     carregarMaquinas();
     window.addEventListener('load', () => Plotly.Plots.resize('Boxplot'));
+
+    function atualizarDashboard() {
+        desenharBoxplot(Number(document.getElementById('selectFaixa').value));
+        carregarKpiMaiorPico();
+        carregarKpiEstabilidade();
+        carregarRankingCpuElevada();
+        carregarPrevisaoCPU();
+    }
 </script>

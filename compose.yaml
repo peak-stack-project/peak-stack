@@ -2,6 +2,7 @@ services:
   banco:
     image: mickaelarodrigues/meu_bd:v10
     environment:
+      TZ: ${TZ:-America/Sao_Paulo}
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Informe MYSQL_ROOT_PASSWORD no .env.dev do site}
       MYSQL_DATABASE: ${DB_DATABASE:-db_peakstack}
       MYSQL_USER: ${DB_USER:?Informe DB_USER no .env.dev do site}
@@ -20,8 +21,9 @@ services:
   site:
     image: mickaelarodrigues/meu_site:v10
     environment:
+      TZ: ${TZ:-America/Sao_Paulo}
       AMBIENTE_PROCESSO: ${AMBIENTE_PROCESSO:-desenvolvimento}
-      APP_HOST: ${APP_HOST:-localhos  t}
+      APP_HOST: ${APP_HOST:-localhost}
       APP_PORT: ${APP_PORT:-3333}
       DB_HOST: banco
       DB_PORT: "3306"

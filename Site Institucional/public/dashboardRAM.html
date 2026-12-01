@@ -8,7 +8,7 @@
     <link rel="icon" href="./assets/react.png" />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="./js/sessao.js" defer></script>
+    <script src="./js/sessao.js"></script>
     <link rel="stylesheet" href="./css/dashboard.css">
     <link rel="stylesheet" href="./css/dashboardRAM.css">
 </head>
@@ -22,16 +22,24 @@
             </a>
             <div class="menu_grupo">
                 <span class="menu_rotulo">Menu</span>
-                <a class="ativo" href="./dashboard_visao_geral.html">Visão geral</a>
+                <div class="menu_item_drop">
+                    <a class="dropbtn" href="./dashboard_visao_geral.html">Visão geral</a>
+                    <button type="button" class="menu_drop_botao aberto" id="btn_drop_dash" aria-expanded="true"
+                        aria-controls="submenu_dash" aria-label="Mostrar outras dashboards">▾</button>
+                </div>
+                <div class="menu_submenu aberto" id="submenu_dash">
+                    <a href="./dashboardCPU.html">CPU</a>
+                    <a href="./dashboardRede.html">Rede</a>
+                    <a class="ativo" href="./dashboardRAM.html">RAM</a>
+                    <a href="./previsao_saturacao.html">Disco</a>
+                    <a href="./dashboardOcorrencias.html">Ocorrências</a>
+                </div>
                 <a href="./alertas.html">Alertas</a>
-                <a href="./máquinas.html">Máquinas</a>
-                <a href="./cadastro_usuarios.html">Usuários</a>
+                <a href="./máquinas.html" id="tela_maquinas">Máquinas</a>
+                <a href="./cadastro_usuarios.html" id="tela_usuarios">Usuários</a>
+                <a href="https://sptech-team-nk7ofb6h.atlassian.net/servicedesk/customer/portal/1" target="_blank"
+                    rel="noopener">Chamado</a>
             </div>
-            <a href="./alertas.html">Alertas</a>
-            <a href="./máquinas.html" id="tela_maquinas">Máquinas</a>
-            <a href="./cadastro_usuarios.html" id="tela_usuarios">Usuários</a>
-            <a href="https://sptech-team-nk7ofb6h.atlassian.net/servicedesk/customer/portal/1" >Chamado</a>
-        </div>
             <div class="menu_lateral_rodape">
                 <span class="menu_grupo"><a href="./index.html">Sair</a></span>
             </div>
@@ -44,7 +52,7 @@
                     <span class="banner_relatorio_titulo">🌙 Relatório da madrugada disponível</span>
                     <span class="banner_relatorio_sub" id="bannerRelatorioPeriodo">Período: 00:00 → 07:59</span>
                 </div>
-                <button class="maq_filtro" id="btnEnviarRelatorio" style="background:#2b65ca;color:#fff;border:none;"
+                <button class="maq_filtro banner_relatorio_btn" id="btnEnviarRelatorio"
                     onclick="enviarRelatorioSlack()">Enviar via Slack</button>
             </div>
             <div class="banner_relatorio_confirmacao" id="bannerRelatorioConfirmacao">
@@ -141,8 +149,26 @@
     <script>
         validarSessao();
 
+        const telaMaquina = document.getElementById("tela_maquinas");
+        const telaUsuarios = document.getElementById("tela_usuarios");
+        if (sessionStorage.FKCARGO_USUARIO == 2) {
+            if (telaMaquina) telaMaquina.style.display = "none";
+            if (telaUsuarios) telaUsuarios.style.display = "none";
+        } else if (sessionStorage.FKCARGO_USUARIO == 3) {
+            if (telaUsuarios) telaUsuarios.style.display = "none";
+        }
+        const btnDrop = document.getElementById("btn_drop_dash");
+        const submenu = document.getElementById("submenu_dash");
+        if (btnDrop && submenu) {
+            btnDrop.addEventListener("click", () => {
+                const abriu = submenu.classList.toggle("aberto");
+                btnDrop.classList.toggle("aberto", abriu);
+                btnDrop.setAttribute("aria-expanded", abriu);
+            });
+        }
+
         const $ = id => document.getElementById(id);
-        const ID_EMPRESA = sessionStorage.FK_EMPRESA || sessionStorage.ID_EMPRESA || 1;
+        const ID_EMPRESA = sessionStorage.FKEMPRESA_USUARIO || sessionStorage.FK_EMPRESA || sessionStorage.ID_EMPRESA;
         let idMaquinaAtual = null, periodoAtual = "24h";
 
         const mockKpis = {
@@ -165,19 +191,32 @@
         const novoGrafico = (id, type, datasets, extra = {}, plugins = []) =>
             new Chart($(id), { type, data: { labels: [], datasets }, options: { ...baseOpt, ...extra }, plugins });
 
+        const eixoX = { grid: { display: false }, ticks: { maxTicksLimit: 8, maxRotation: 0, autoSkip: true, font: { size: 10 } } };
+
         const graficoLinha = novoGrafico("graficoLinhaRam", "line",
-            [{ data: [], borderColor: "#2b65ca", borderWidth: 2, pointRadius: 3, tension: 0.25 }],
-            { plugins: { legend: { display: false } } }, [faixasPlugin]
+            [{ data: [], borderColor: "#2b65ca", borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, tension: 0.3 }],
+            {
+                plugins: { legend: { display: false } },
+                interaction: { mode: "index", intersect: false },
+                scales: { x: eixoX, y: baseOpt.scales.y }
+            }, [faixasPlugin]
         );
 
         const graficoLeak = novoGrafico("graficoMemoryLeak", "line", [
-            { label: "Uso Real (%)", data: [], borderColor: "#2b65ca", borderWidth: 2, pointRadius: 2.5 },
-            { label: "Projeção 85%", data: [], borderColor: "#ef4444", borderDash: [5, 5], borderWidth: 2, pointRadius: 2.5 }
-        ], { plugins: { legend: { position: "bottom", labels: { boxWidth: 10, font: { size: 10 } } } } });
+            { label: "Uso Real (%)", data: [], borderColor: "#2b65ca", borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, tension: 0.3 },
+            { label: "Projeção 85%", data: [], borderColor: "#ef4444", borderDash: [5, 5], borderWidth: 2, pointRadius: 0, pointHoverRadius: 4 }
+        ], {
+            plugins: { legend: { position: "bottom", labels: { boxWidth: 10, font: { size: 10 } } } },
+            interaction: { mode: "index", intersect: false },
+            scales: {
+                x: { ...eixoX, ticks: { ...eixoX.ticks, maxTicksLimit: 7 } },
+                y: { ticks: { maxTicksLimit: 5, callback: v => v + "%" } }
+            }
+        });
 
         const graficoScatter = novoGrafico("graficoScatterRede", "scatter",
-            [{ data: [], backgroundColor: "#2b65ca", pointRadius: 4 }],
-            { plugins: { legend: { display: false } }, scales: { x: { title: { display: true, text: "Rede (Mbps / MB)", font: { size: 10 } } }, y: { ...baseOpt.scales.y, title: { display: true, text: "RAM (%)", font: { size: 10 } } } } }
+            [{ data: [], backgroundColor: "rgba(43, 101, 202, 0.3)", borderColor: "rgba(43, 101, 202, 0.6)", borderWidth: 1, pointRadius: 3, pointHoverRadius: 5 }],
+            { plugins: { legend: { display: false } }, scales: { x: { ticks: { maxTicksLimit: 6, font: { size: 10 } }, title: { display: true, text: "Rede (Mbps / MB)", font: { size: 10 } } }, y: { ...baseOpt.scales.y, title: { display: true, text: "RAM (%)", font: { size: 10 } } } } }
         );
 
         const api = (url, fb) => fetch(url).then(r => r.ok ? r.json() : fb).catch(() => fb);
@@ -256,6 +295,10 @@
                 graficoLeak.data.labels = [...leak.map(v => v.horario), "+3 intervalos", "Alvo 85%"];
                 graficoLeak.data.datasets[0].data = [...vals, null, null];
                 graficoLeak.data.datasets[1].data = [...Array(n - 1).fill(null), atual, Math.min(100, +(atual + taxa * 3).toFixed(1)), horas ? 85 : atual];
+                const serie = [...vals, ...graficoLeak.data.datasets[1].data.filter(v => v !== null)];
+                const lo = Math.min(...serie), hi = Math.max(...serie), folga = Math.max(3, (hi - lo) * 0.2);
+                graficoLeak.options.scales.y.min = Math.max(0, Math.floor(lo - folga));
+                graficoLeak.options.scales.y.max = Math.min(100, Math.ceil(hi + folga));
                 graficoLeak.update("none");
 
                 $("textoMemoryLeak").innerHTML = horas
@@ -272,7 +315,17 @@
             if (disp.length > 0) {
                 graficoScatter.data.datasets[0].data = disp.map(d => ({ x: d.trafegoRede, y: d.ramPct }));
                 graficoScatter.update("none");
-                $("textoDispersao").innerHTML = `<strong>Correlação (${disp.length} pts):</strong> picos de tráfego elevam o uso de RAM.`;
+                const xs = disp.map(d => Number(d.trafegoRede)), ys = disp.map(d => Number(d.ramPct)), m = xs.length;
+                const mx = xs.reduce((a, b) => a + b, 0) / m, my = ys.reduce((a, b) => a + b, 0) / m;
+                const sxy = xs.reduce((a, x, i) => a + (x - mx) * (ys[i] - my), 0);
+                const sxx = xs.reduce((a, x) => a + (x - mx) ** 2, 0), syy = ys.reduce((a, y) => a + (y - my) ** 2, 0);
+                if (m < 3 || sxx === 0 || syy === 0) {
+                    $("textoDispersao").innerHTML = `<strong>Correlação (${m} pts):</strong> sem variação suficiente para calcular.`;
+                } else {
+                    const r = sxy / Math.sqrt(sxx * syy), forca = Math.abs(r);
+                    const leitura = forca < 0.3 ? "relação fraca ou inexistente" : forca < 0.7 ? "relação moderada" : "relação forte";
+                    $("textoDispersao").innerHTML = `<strong>Correlação (${m} pts):</strong> r = ${r.toFixed(2)}, ${leitura}${r >= 0.3 ? ": mais tráfego acompanha mais RAM" : r <= -0.3 ? ": mais tráfego acompanha menos RAM" : ""}.`;
+                }
             } else {
                 graficoScatter.data.datasets[0].data = [];
                 graficoScatter.update("none");
@@ -280,7 +333,7 @@
             }
         }
 
-        setInterval(atualizarDados, 2000);
+        setInterval(atualizarDados, 10000);
         carregarServidores();
 
         // --- Banner Relatório Noturno ---

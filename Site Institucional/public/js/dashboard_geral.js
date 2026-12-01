@@ -121,7 +121,7 @@ function classeValor(v) {
 function desenharRanking(servidores) {
     var posicao = { "Crítico": "vermelho", Alerta: "laranja", Normal: "cinza" };
     var classeStatus = { "Crítico": "offline", Alerta: "alerta", Normal: "online" };
-    var rotulo = { "Crítico": "Crítico", Alerta: "Atenção", Normal: "Normal" };
+    var rotulo = { "Crítico": "Online", Alerta: "Online", Normal: "Online" };
 
     var html = document.querySelector("#tabela_ranking .cabecalho").outerHTML;
     servidores.forEach(function (s, i) {
@@ -133,7 +133,7 @@ function desenharRanking(servidores) {
                 <span ${classeValor(s.cpu)}>${pct(s.cpu)}</span>
                 <span ${classeValor(s.ram)}>${pct(s.ram)}</span>
                 <span ${classeValor(s.disco)}>${pct(s.disco)}</span>
-                <span class="status ${classeStatus[s.status]}">${s.offline ? "Offline" : rotulo[s.status]}</span>
+                <span class="status ${s.offline ? "offline" : classeStatus[s.status]}">${s.offline ? "Offline" : rotulo[s.status]}</span>
             </div>`;
     });
     document.getElementById("tabela_ranking").innerHTML = html;
@@ -160,6 +160,10 @@ function carregarDashboard() {
             // KPIs
             var crit = d.status["Crítico"], aten = d.status.Alerta;
             document.getElementById("kpi_disp").innerHTML = d.disponibilidade == null ? "--" : d.disponibilidade + "%";
+            var dispDetalhe = document.getElementById("kpi_disp_detalhe");
+            if (dispDetalhe && d.totalMaquinas != null) {
+                dispDetalhe.textContent = d.respondendo + " de " + d.totalMaquinas + " máquinas respondendo";
+            }
             document.getElementById("kpi_alertas").innerHTML = (crit + aten) + " Ativos";
             document.getElementById("kpi_alertas_detalhe").innerHTML = crit + " Crítico • " + aten + " Atenção";
             if (d.maquinaCritica) {
@@ -208,7 +212,35 @@ function carregarLatencia() {
         .catch(function (erro) { console.log("Erro ao carregar o gráfico de latência:", erro); });
 }
 
+// ----- KPI de previsão de esgotamento de disco (atualiza a cada 60s) -----
+function carregarPrevisao() {
+    if (!idEmpresa) return;
+    var elValor = document.getElementById("kpi_previsao");
+    var elDetalhe = document.getElementById("kpi_previsao_detalhe");
+    if (!elValor) return;
+
+    fetch(`/previsao/disco/${idEmpresa}?dias=30`)
+        .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+        .then(function (d) {
+            var servidores = d.servidores || [];
+            var urgente = servidores[0];
+            if (!urgente || urgente.status === "Sem dados") {
+                elValor.textContent = "--";
+                if (elDetalhe) elDetalhe.textContent = "Aguardando histórico de disco (mín. 5 dias)";
+            } else if (urgente.diasAteSaturar == null) {
+                elValor.textContent = "Estável";
+                if (elDetalhe) elDetalhe.textContent = "Sem tendência de esgotamento (" + urgente.nome + ")";
+            } else {
+                elValor.textContent = urgente.diasAteSaturar + " dias";
+                if (elDetalhe) elDetalhe.textContent = "Tempo estimado para disco lotar (" + urgente.nome + ")";
+            }
+        })
+        .catch(function (erro) { console.log("Erro ao carregar previsão de disco:", erro); });
+}
+
 carregarDashboard();
 setInterval(carregarDashboard, 5000);
 carregarLatencia();
 setInterval(carregarLatencia, 30000);
+carregarPrevisao();
+setInterval(carregarPrevisao, 60000);
