@@ -117,6 +117,7 @@ perguntar SLACK_BOT_TOKEN "Token do bot Slack" "" sim
     salvar_linha_env DB_USER "$DB_USER"
     salvar_linha_env DB_PASSWORD "$DB_PASSWORD"
     salvar_linha_env MYSQL_ROOT_PASSWORD "$MYSQL_ROOT_PASSWORD"
+    salvar_linha_env SLACK_BOT_TOKEN "$SLACK_BOT_TOKEN"
 } > "Site Institucional/.env.dev"
 chmod 600 Python/.env "Site Institucional/.env.dev"
 

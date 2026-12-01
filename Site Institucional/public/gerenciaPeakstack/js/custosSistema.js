@@ -255,24 +255,21 @@ function sair() {
     window.location.href = '/login.html';
 }
 
-async function baixarRelatorio(evento) {
+async function enviarRelatorioSlack(evento) {
     const botao = evento.currentTarget;
+    if (botao.disabled) return;
+    const rotulo = botao.textContent;
     botao.disabled = true;
+    botao.textContent = 'Enviando relatório…';
     try {
-        const resposta = await fetch('/custos/relatorio.pdf');
-        if (!resposta.ok) {
-            const dados = await resposta.json();
-            throw new Error(dados.erro || 'Não foi possível baixar o relatório.');
-        }
-        const url = URL.createObjectURL(await resposta.blob());
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = resposta.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1] || 'relatorio-custos.pdf';
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        const resposta = await fetch('/custos/relatorio/slack', { method: 'POST' });
+        const dados = await resposta.json();
+        if (!resposta.ok) throw new Error(dados.erro || 'Não foi possível enviar o relatório.');
+        alert(dados.mensagem);
     } catch (erro) {
         alert(erro.message);
     } finally {
+        botao.textContent = rotulo;
         botao.disabled = false;
     }
 }
@@ -281,7 +278,7 @@ document.addEventListener('visibilitychange', atualizarAoVoltarParaAba);
 window.addEventListener('pagehide', pausarAoSairDaPagina);
 window.addEventListener('pageshow', retomarAoVoltarParaPagina);
 document.getElementById('btn_logout').addEventListener('click', sair);
-document.getElementById('baixarRelatorio').addEventListener('click', baixarRelatorio);
+document.getElementById('enviarRelatorioSlack').addEventListener('click', enviarRelatorioSlack);
 document.getElementById('abrirDetalhesInstancia').addEventListener('click', () => {
     document.getElementById('detalhesInstancia').showModal();
 });
