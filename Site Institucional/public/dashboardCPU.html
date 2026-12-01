@@ -635,51 +635,68 @@
     }
 
 
+async function desenharBoxplot(horaInicial) {
+    let dadosPorHora = {};
 
-    async function desenharBoxplot(horaInicial) {
-        let dadosPorHora = {};
-
-        if (idMaquina) {
-            try {
-                const resposta = await fetch(`/cpu/boxplot/${fkEmpresa}/${idMaquina}/${horaInicial}`);
-                if (!resposta.ok) throw new Error('Erro ' + resposta.status);
-                dadosPorHora = await resposta.json();
-            } catch (erro) {
-                console.error('Falha ao carregar dados do boxplot:', erro);
-            }
+    if (idMaquina) {
+        try {
+            const resposta = await fetch(`/cpu/boxplot/${fkEmpresa}/${idMaquina}/${horaInicial}`);
+            if (!resposta.ok) throw new Error('Erro ' + resposta.status);
+            dadosPorHora = await resposta.json();
+        } catch (erro) {
+            console.error('Falha ao carregar dados do boxplot:', erro);
         }
-
-        const traces = [];
-        for (let i = 0; i < 6; i++) {
-            const h = horaInicial + i;
-            traces.push({
-                y: dadosPorHora[h] || [],
-                type: 'box',
-                name: formatarHora(h) + ' - ' + formatarHora(h + 1),
-                boxpoints: 'outliers',
-                marker: { color: '#888' },
-                line: { color: '#444' },
-                fillcolor: 'rgba(0,0,0,0)'
-            });
-        }
-
-        const layout = {
-            autosize: true,
-            yaxis: { title: { text: 'CPU (%)', font: { size: 11 } }, range: [0, 105], tickfont: { size: 10 } },
-            xaxis: { tickfont: { size: 10 }, automargin: true },
-            showlegend: false,
-            margin: { t: 8, b: 36, l: 44, r: 10 },
-            paper_bgcolor: 'rgba(0,0,0,0)',
-            plot_bgcolor: 'rgba(0,0,0,0)',
-            font: {
-                family: 'Inter, Arial, sans-serif',
-                size: 10,
-                color: '#66666f'
-            }
-        };
-
-        Plotly.react('Boxplot', traces, layout, { responsive: true, displayModeBar: false });
     }
+
+    const traces = [];
+    let maiorValor = 0;
+
+    for (let i = 0; i < 6; i++) {
+        const h = horaInicial + i;
+        const valores = dadosPorHora[h] || [];
+
+        if (valores.length > 0) {
+            const maxHora = Math.max(...valores);
+            if (maxHora > maiorValor) maiorValor = maxHora;
+        }
+
+        traces.push({
+            y: valores,
+            type: 'box',
+            name: formatarHora(h) + ' - ' + formatarHora(h + 1),
+            boxpoints: valores.length <= 6 ? 'all' : 'outliers',
+            jitter: 0.25,
+            pointpos: 0,
+            marker: { color: '#66666f', size: 4 },
+            line: { color: '#2b65ca', width: 1.5 },
+            fillcolor: 'rgba(43, 101, 202, 0.16)'
+        });
+    }
+    const tetoY = maiorValor === 0
+        ? 100
+        : Math.min(105, Math.max(15, Math.ceil((maiorValor * 1.15) / 5) * 5));
+
+    const layout = {
+        autosize: true,
+        yaxis: {
+            title: { text: 'CPU (%)', font: { size: 11 } },
+            range: [0, tetoY],
+            tickfont: { size: 10 }
+        },
+        xaxis: { tickfont: { size: 10 }, automargin: true },
+        showlegend: false,
+        margin: { t: 8, b: 36, l: 44, r: 10 },
+        paper_bgcolor: 'rgba(0,0,0,0)',
+        plot_bgcolor: 'rgba(0,0,0,0)',
+        font: {
+            family: 'Inter, Arial, sans-serif',
+            size: 10,
+            color: '#66666f'
+        }
+    };
+
+    Plotly.react('Boxplot', traces, layout, { responsive: true, displayModeBar: false });
+}
 
     let servidores = [];
 
