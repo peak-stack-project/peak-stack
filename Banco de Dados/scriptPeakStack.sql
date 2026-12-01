@@ -299,7 +299,7 @@ INSERT INTO limites (nivel, valor_min, valor_max, fk_componentes, fk_empresa) VA
 (3, 200, 99999.99, 15, 1);   -- latência (ms): Crítico
 
 INSERT INTO slack (titulo, descricao, canal, fk_empresa)
-VALUES ('Configuração Inicial', 'Canal de alertas da empresa', 'C0CHGP71RPX', 1);
+VALUES ('Configuração Inicial', 'Canal de alertas da empresa', 'C0CHGP71RPX', 3);
 
 SELECT cm.id AS cm_id,
            cm.fk_componentes,
