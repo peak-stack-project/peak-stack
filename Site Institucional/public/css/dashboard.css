@@ -192,6 +192,45 @@ h1 {
     margin-top: auto;
 }
 
+.menu_lateral_rodape::before {
+    content: "";
+    height: 1px;
+    margin: 2px 4px 4px;
+    background: rgba(255, 255, 255, 0.14);
+}
+
+.menu_lateral_rodape .menu_grupo {
+    display: grid;
+    gap: 8px;
+}
+
+.menu_lateral_rodape .menu_suporte,
+.menu_lateral_rodape .menu_sair {
+    display: block;
+    padding: 9px 12px;
+    border-radius: 8px;
+    font-weight: 600;
+    transition: background 0.2s ease, color 0.2s ease;
+}
+
+.menu_lateral_rodape .menu_suporte {
+    color: rgba(255, 255, 255, 0.9);
+}
+
+.menu_lateral_rodape .menu_suporte:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.menu_lateral_rodape .menu_sair {
+    color: #fecaca;
+    background: rgba(185, 28, 28, 0.2);
+}
+
+.menu_lateral_rodape .menu_sair:hover {
+    color: #ffffff;
+    background: rgba(220, 38, 38, 0.42);
+}
+
 .botao_lateral {
     width: 100%;
     color: var(--cor-primaria);
@@ -1477,3 +1516,80 @@ h1 {
     font-size: 13px;
 }
 
+
+/* ==========================================================
+   VISÃO GERAL (dashboard_visao_geral.html)
+   Escopado em .visao_geral para não mexer nas outras páginas.
+   ========================================================== */
+
+/* ---------- Status dos servidores: rosca ocupa o cartão ---------- */
+.visao_geral .card_status {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.visao_geral .card_status h2 {
+    font-size: 16px;
+}
+
+.visao_geral .status_conteudo {
+    flex: 1 1 0;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 28px;
+    padding: 10px 0 4px;
+}
+
+.visao_geral .grafico_pizza {
+    position: relative;
+    height: 100%;
+    max-height: 240px;
+    width: auto;
+    max-width: 60%;
+    aspect-ratio: 1;
+}
+
+.visao_geral .legenda_status {
+    gap: 14px;
+    font-size: 14px;
+}
+
+.visao_geral .bolinha {
+    width: 10px;
+    height: 10px;
+}
+
+/* ---------- Ranking: rola só dentro da caixa, cabeçalho fixo ---------- */
+.visao_geral .ranking_monitoramento {
+    display: flex;
+    flex-direction: column;
+}
+
+.visao_geral .titulo_ranking {
+    flex-shrink: 0;
+}
+
+.visao_geral .tabela_monitoramento {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.visao_geral .tabela_monitoramento .cabecalho {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    margin-top: 0;
+    background: #fff;
+}
+
+@media (max-width: 1100px) {
+    .visao_geral .ranking_monitoramento {
+        height: 320px;
+    }
+}

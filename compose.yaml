@@ -20,6 +20,8 @@ services:
 
   site:
     image: mickaelarodrigues/meu_site:v10
+    env_file:
+      - ./Python/.env
     environment:
       TZ: ${TZ:-America/Sao_Paulo}
       AMBIENTE_PROCESSO: ${AMBIENTE_PROCESSO:-desenvolvimento}
@@ -30,6 +32,7 @@ services:
       DB_DATABASE: ${DB_DATABASE:-db_peakstack}
       DB_USER: ${DB_USER}
       DB_PASSWORD: ${DB_PASSWORD}
+      SLACK_BOT_TOKEN: ${SLACK_BOT_TOKEN:-}
     ports:
       - "${APP_PORT:-3333}:${APP_PORT:-3333}"
     depends_on:

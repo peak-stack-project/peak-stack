@@ -16,27 +16,60 @@ async function consultarCotacao() {
     }
 }
 
-function enviarRelatorio(res, dados) {
+async function publicarPdfNoSlack(pdf, nome, token, canal) {
+    const signal = AbortSignal.timeout(15000);
+    async function chamarSlack(metodo, corpo) {
+        const resposta = await fetch(`https://slack.com/api/${metodo}`, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+            body: JSON.stringify(corpo),
+            signal
+        });
+        const resultado = await resposta.json();
+        if (!resposta.ok || resultado.ok !== true) throw new Error(resultado.error || `HTTP ${resposta.status}`);
+        return resultado;
+    }
+
+    const arquivo = await chamarSlack("files.getUploadURLExternal", { filename: nome, length: pdf.length });
+    if (!arquivo.file_id || !arquivo.upload_url?.startsWith("https://")) throw new Error("upload_invalido");
+    const upload = await fetch(arquivo.upload_url, {
+        method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: pdf, signal
+    });
+    if (!upload.ok) throw new Error(`Falha no upload: HTTP ${upload.status}`);
+
+    await chamarSlack("files.completeUploadExternal", {
+        files: [{ id: arquivo.file_id, title: nome }],
+        channel_id: canal,
+        initial_comment: "Relatório de custos da infraestrutura PeakStack."
+    });
+}
+
+function enviarRelatorio(res, dados, token, canal) {
     const arquivo = path.join(__dirname, "../../../Python/relatorio_custos.py");
     const python = process.platform === "win32" ? "python" : "python3";
-    const processo = execFile(python, [arquivo], { encoding: "buffer", timeout: 10000 }, (erro, pdf) => {
-        if (erro) {
-            console.error("[Custos] Falha ao gerar PDF:", erro.message);
+    const processo = execFile(python, [arquivo], { encoding: "buffer", timeout: 10000 }, async (erro, pdf) => {
+        if (erro || !pdf?.length) {
+            console.error("[Custos] Falha ao gerar PDF:", erro?.message || "arquivo vazio");
             return res.status(503).json({ erro: "Não foi possível gerar o relatório PDF." });
         }
-        return res.set("Cache-Control", "no-store")
-            .attachment(`relatorio-custos-${dados.custos.mes}.pdf`).send(pdf);
+        try {
+            await publicarPdfNoSlack(pdf, `relatorio-custos-${dados.custos.mes}.pdf`, token, canal);
+            return res.json({ mensagem: "Relatório enviado ao Slack." });
+        } catch (erroSlack) {
+            console.error("[Custos] Falha ao enviar PDF ao Slack:", erroSlack.message);
+            return res.status(502).json({ erro: "O Slack não confirmou o envio do relatório." });
+        }
     });
     processo.stdin.on("error", erro => console.error("[Custos] Falha ao enviar dados ao gerador:", erro.code));
     processo.stdin.end(JSON.stringify(dados));
 }
 
-function baixarRelatorio(req, res) {
+function enviarRelatorioSlack(req, res) {
     return consultar(req, res, true);
 }
 
-async function consultar(req, res, pdf = false) {
-    const baixarPdf = pdf === true;
+async function consultar(req, res, publicarPdf = false) {
+    const enviarPdf = publicarPdf === true;
     try {
         const empresas = await model.empresasPeakstack();
         if (empresas.length !== 1) {
@@ -44,10 +77,21 @@ async function consultar(req, res, pdf = false) {
         }
 
         const empresa = empresas[0].id;
+        const token = process.env.SLACK_BOT_TOKEN?.trim();
+        let canal;
+        if (enviarPdf) {
+            if (!token) {
+                return res.status(503).json({ erro: "Configure o token do bot Slack no site." });
+            }
+            canal = await model.canalSlackDaEmpresa(empresa);
+            if (!/^[CG][A-Z0-9]+$/.test(canal || "")) {
+                return res.status(503).json({ erro: "Cadastre um canal de alertas válido para a PeakStack." });
+            }
+        }
         const instanciasEc2 = await model.listarInstanciasEc2(empresa);
         if (!instanciasEc2.length) {
             const mensagem = "Aguardando registros do Captura_EC2 no banco.";
-            return baixarPdf ? res.status(409).json({ erro: mensagem }) : res.json({ estado: "aguardando", mensagem });
+            return enviarPdf ? res.status(409).json({ erro: mensagem }) : res.json({ estado: "aguardando", mensagem });
         }
         if (instanciasEc2.length > 1) return res.status(409).json({ erro: "O painel espera uma única EC2 registrada para a PeakStack." });
 
@@ -61,7 +105,7 @@ async function consultar(req, res, pdf = false) {
         
         if (!capturas.length) {
             const mensagem = "Aguardando captura da EC2.";
-            return baixarPdf ? res.status(409).json({ erro: mensagem }) : res.json({ estado: "aguardando", mensagem });
+            return enviarPdf ? res.status(409).json({ erro: mensagem }) : res.json({ estado: "aguardando", mensagem });
         }
         
         const linha = capturas[0];
@@ -85,7 +129,7 @@ async function consultar(req, res, pdf = false) {
         const idadeInventario = Date.now() - Date.parse(linha.inventario_consultado_em);
         const [custos, cotacao] = await Promise.all([
             model.obterPainel(empresa, instanciaEc2),
-            !baixarPdf && req.query.cotacao === "1" ? consultarCotacao() : undefined
+            !enviarPdf && req.query.cotacao === "1" ? consultarCotacao() : undefined
         ]);
         const painel = {
             estado: "disponivel", atualizado_em: new Date().toISOString(),
@@ -98,9 +142,9 @@ async function consultar(req, res, pdf = false) {
             captura_desatualizada: !Number.isFinite(idade) || idade > 60000 || idade < -5000,
             periodo: periodos[0], metricas, custos
         };
-        if (baixarPdf) {
+        if (enviarPdf) {
             if (!custos.mes) return res.status(503).json({ erro: custos.mensagem });
-            return enviarRelatorio(res, painel);
+            return enviarRelatorio(res, painel, token, canal);
         }
         return res.json({ ...painel, cotacao });
     } catch (erro) {
@@ -109,4 +153,4 @@ async function consultar(req, res, pdf = false) {
     }
 }
 
-module.exports = { consultar, baixarRelatorio };
+module.exports = { consultar, enviarRelatorioSlack };

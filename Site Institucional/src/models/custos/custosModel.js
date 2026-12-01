@@ -19,6 +19,12 @@ function empresasPeakstack() {
     return executarConsulta("SELECT id FROM empresa WHERE UPPER(TRIM(nome_fantasia)) = 'PEAKSTACK'");
 }
 
+async function canalSlackDaEmpresa(empresa) {
+    const [configuracao] = await executarConsulta(
+        "SELECT canal FROM slack WHERE fk_empresa = ? AND canal IS NOT NULL LIMIT 1", [empresa]);
+    return configuracao?.canal?.trim();
+}
+
 function listarInstanciasEc2(empresa) {
     return executarConsulta(`
         SELECT fk_maquina, instancia_id, regiao
@@ -479,4 +485,4 @@ async function obterPainel(empresa, instanciaEc2) {
     }
 }
 
-module.exports = { iniciar, obterPainel, empresasPeakstack, listarInstanciasEc2, ultimaCaptura, periodo, metricas };
+module.exports = { iniciar, obterPainel, empresasPeakstack, canalSlackDaEmpresa, listarInstanciasEc2, ultimaCaptura, periodo, metricas };

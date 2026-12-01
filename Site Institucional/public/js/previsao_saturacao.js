@@ -142,7 +142,7 @@ function renderGrafico(s, animar) {
                 { label: "Regressão linear", data: s.tendencia, borderColor: CORES.tendencia,
                   borderWidth: 2, borderDash: [6, 5], pointRadius: 0 },
                 { label: "Limite 100%", data: linhaFixa(s.limites.saturacao), borderColor: CORES.limite,
-                  borderWidth: 1.5, pointRadius: 0 },
+                  borderWidth: 1.5, pointRadius: 0, clip: false }, // fica no topo do eixo: sem clip a linha aparece inteira
                 { label: "Alerta " + s.limites.alerta + "%", data: linhaFixa(s.limites.alerta), borderColor: CORES.alerta,
                   borderWidth: 1.5, borderDash: [2, 3], pointRadius: 0 }
             ]
@@ -165,7 +165,7 @@ function renderGrafico(s, animar) {
                 x: { type: "linear", min: xMin, max: xMax, grid: { display: false },
                      ticks: { includeBounds: false, font: { family: "Inter", size: 11 }, color: "#9aa3b8",
                               callback: function (v) { return rotuloX(v); } } },
-                y: { min: yMin, max: 105, grid: { color: "#eef1f6" },
+                y: { min: yMin, max: 100, grid: { color: "#eef1f6" },
                      ticks: { font: { family: "Inter", size: 11 }, color: "#9aa3b8",
                               callback: function (v) { return v + "%"; } } }
             }
@@ -220,6 +220,39 @@ $("periodos").addEventListener("click", function (e) {
         b.setAttribute("aria-pressed", String(b === botao));
     });
     carregar(false);
+});
+
+// ---------------- relatório PDF -> Slack ----------------
+// Envia o período que está selecionado na tela; o PDF chega no Slack com pré-visualização
+// e quem recebe decide se quer baixar.
+$("btnRelatorioDisco").addEventListener("click", function () {
+    var botao = this;
+    var textoOriginal = botao.textContent;
+    botao.disabled = true;
+    botao.textContent = "Enviando...";
+
+    fetch("/previsao/disco/" + idEmpresa + "/relatorio", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dias: estado.dias })
+    })
+        .then(function (resp) {
+            return resp.json().then(function (json) { return { ok: resp.ok, json: json }; });
+        })
+        .then(function (r) {
+            botao.textContent = r.ok ? "Enviado no Slack ✓" : "Erro ao enviar";
+            if (!r.ok) mostrarMensagem(r.json.mensagem || "Não foi possível enviar o relatório.");
+        })
+        .catch(function (erro) {
+            console.log("Erro ao enviar o relatório:", erro);
+            botao.textContent = "Erro ao enviar";
+        })
+        .finally(function () {
+            setTimeout(function () {
+                botao.textContent = textoOriginal;
+                botao.disabled = false;
+            }, 3000);
+        });
 });
 
 carregar(false);

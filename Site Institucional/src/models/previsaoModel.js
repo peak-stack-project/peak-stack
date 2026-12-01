@@ -20,7 +20,6 @@ function buscarMediaDiariaDisco(idEmpresa, dias) {
         GROUP BY m.id, m.nome, dia
         ORDER BY m.nome, dia;
     `;
-    console.log("Executando a instrução SQL: \n" + instrucaoSql);
     return database.executar(instrucaoSql);
 }
 

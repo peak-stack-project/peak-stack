@@ -161,6 +161,13 @@ body {
     margin-top: auto;
 }
 
+.menu_lateral_rodape::before {
+    content: "";
+    height: 1px;
+    margin: 2px 4px 4px;
+    background: rgba(255, 255, 255, 0.14);
+}
+
 .menu_lateral_rodape .botao_lateral {
     width: 100%;
     min-height: 0;
@@ -176,6 +183,27 @@ body {
 
 .menu_lateral_rodape .botao_lateral:hover {
     background: var(--cor-primaria);
+}
+
+.menu_lateral_rodape .menu_suporte,
+.menu_lateral_rodape .menu_sair {
+    padding: 12px 14px;
+    border-radius: 8px;
+    font-weight: 600;
+}
+
+.menu_lateral_rodape .menu_suporte:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.menu_lateral_rodape .botao_lateral.menu_sair {
+    color: #fecaca;
+    background: rgba(185, 28, 28, 0.2);
+}
+
+.menu_lateral_rodape .botao_lateral.menu_sair:hover {
+    color: #ffffff;
+    background: rgba(220, 38, 38, 0.42);
 }
 
 
