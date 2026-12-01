@@ -39,7 +39,7 @@
                 <a href="./alertas.html">Alertas</a>
                 <a href="./máquinas.html" id="tela_maquinas">Máquinas</a>
                 <a href="./cadastro_usuarios.html" id="tela_usuarios">Usuários</a>
-                <a href="https://sptech-team-nk7ofb6h.atlassian.net/servicedesk/customer/portal/1" >Chamado</a>
+                <a href="https://sptech-team-nk7ofb6h.atlassian.net/servicedesk/customer/portal/1">Chamado</a>
             </div>
             <div class="menu_lateral_rodape">
                 <span class="menu_grupo">
@@ -97,7 +97,7 @@
                     <div>
                         <p>Próximo pico previsto</p>
                         <h2 id="kpi_proximo_pico">--</h2>
-                        <span>Horário com maior utilização prevista</span>
+                        <span id="kpi_proximo_pico_detalhe">Horário com maior utilização prevista</span>
                     </div>
                 </div>
 
@@ -108,7 +108,7 @@
                     <div>
                         <p>Faixa horária de maior risco</p>
                         <h2 id="kpi_maior_risco">--</h2>
-                        <span>Período com maior risco de sobrecarga</span>
+                        <span id="kpi_maior_risco_detalhe">Período com maior risco de sobrecarga</span>
                     </div>
                 </div>
 
@@ -164,6 +164,7 @@
     const fkEmpresa = sessionStorage.FKEMPRESA_USUARIO;
     console.log(fkEmpresa);
     const HORAS_PREVISAO = 6;
+    const LIMITE_RISCO = 85;
     let graficoPrevisao = null;
 
 
@@ -178,6 +179,99 @@
         const ini = String(h).padStart(2, '0');
         const fim = String((h + 1) % 24).padStart(2, '0');
         return `${ini}h00 - ${fim}h00`;
+    }
+
+    function calcularPeriodosPrevistos(linhas) {
+        const dia0 = dataDoDia(linhas[0].dia);
+        const indiceDia = (data) => Math.round((inicioDoDia(data) - dia0) / 86400000);
+        const porHora = {};
+        linhas.forEach(l => {
+            if (!porHora[l.hora]) porHora[l.hora] = [];
+            porHora[l.hora].push({ x: indiceDia(dataDoDia(l.dia)), y: l.media_cpu });
+        });
+        const proxima = new Date();
+        proxima.setMinutes(0, 0, 0);
+        proxima.setHours(proxima.getHours() + 1);
+        const hoje = inicioDoDia(new Date()).getTime();
+
+        const periodos = [];
+
+        for (let i = 0; i < HORAS_PREVISAO; i++) {
+            const inicio = new Date(proxima.getTime() + i * 3600000);
+            const fim = new Date(inicio.getTime() + 3600000);
+
+            const pontos = porHora[inicio.getHours()] || [];
+            if (pontos.length < 3) continue;
+
+            const modelo = regressaoLinear(pontos.map(p => p.x), pontos.map(p => p.y));
+            if (!modelo) continue;
+
+            const previsto = Math.min(100, Math.max(0, modelo.prever(indiceDia(inicio))));
+
+            periodos.push({
+                inicio,
+                fim,
+                previsto,
+                minimo: Math.max(0, previsto - modelo.desvio),
+                maximo: Math.min(100, previsto + modelo.desvio),
+                amanha: inicioDoDia(inicio).getTime() !== hoje
+            });
+        }
+
+        return periodos;
+    }
+
+    async function carregarKpisPrevisao() {
+        const picoTitulo = document.getElementById('kpi_proximo_pico');
+        const picoDetalhe = document.getElementById('kpi_proximo_pico_detalhe');
+        const riscoTitulo = document.getElementById('kpi_maior_risco');
+        const riscoDetalhe = document.getElementById('kpi_maior_risco_detalhe');
+
+        function limpar(texto) {
+            picoTitulo.textContent = '--';
+            riscoTitulo.textContent = '--';
+            picoDetalhe.textContent = texto;
+            riscoDetalhe.textContent = texto;
+        }
+
+        if (!idMaquina) {
+            return limpar('Selecione um servidor');
+        }
+
+        try {
+            const resposta = await fetch(`/cpu/previsao/${fkEmpresa}/${idMaquina}`);
+            if (!resposta.ok) throw new Error('Erro ' + resposta.status);
+            const linhas = await resposta.json();
+
+            if (linhas.length < 24) {
+                return limpar('Dados insuficientes nos últimos 30 dias');
+            }
+
+            const periodos = calcularPeriodosPrevistos(linhas);
+            if (periodos.length === 0) {
+                return limpar('Não foi possível calcular a previsão');
+            }
+
+            const faixa = (p) =>
+                `${rotuloHora(p.inicio).replace('h', 'h00')} - ${rotuloHora(p.fim).replace('h', 'h00')}`;
+            const pico = periodos.reduce((m, p) => (p.previsto > m.previsto ? p : m));
+            picoTitulo.textContent = faixa(pico);
+            picoDetalhe.textContent =
+                `${Math.round(pico.previsto)}% de CPU prevista${pico.amanha ? ' · amanhã' : ''}`;
+            const risco = periodos.reduce((m, p) => (p.maximo > m.maximo ? p : m));
+            if (risco.maximo >= LIMITE_RISCO) {
+                riscoTitulo.textContent = faixa(risco);
+                riscoDetalhe.textContent =
+                    `Pode chegar a ${Math.round(risco.maximo)}% (${Math.round(risco.minimo)}% - ${Math.round(risco.maximo)}%)${risco.amanha ? ' · amanhã' : ''}`;
+            } else {
+                riscoTitulo.textContent = 'Sem risco';
+                riscoDetalhe.textContent =
+                    `Nenhuma hora pode chegar a ${LIMITE_RISCO}% nas próximas ${HORAS_PREVISAO} horas`;
+            }
+        } catch (erro) {
+            console.error('Falha ao carregar KPIs da previsão:', erro);
+            limpar('Erro ao carregar o KPI');
+        }
     }
 
     function regressaoLinear(x, y) {
@@ -584,5 +678,6 @@
         carregarKpiEstabilidade();
         carregarRankingCpuElevada();
         carregarPrevisaoCPU();
+        carregarKpisPrevisao();    
     }
 </script>
