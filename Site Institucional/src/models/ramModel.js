@@ -37,30 +37,38 @@ function buscarKPIs(idMaquina) {
 
 function buscarHistoricoRam(idMaquina, periodo) {
     const filtro = periodo === "1h" ? "1 HOUR" : periodo === "7d" ? "7 DAY" : "24 HOUR";
-    const formato = periodo === "1h" ? "%H:%i:%s" : periodo === "7d" ? "%d/%m %Hh" : "%H:%i";
+    const formato = periodo === "1h" ? "%H:%i" : periodo === "7d" ? "%d/%m %Hh" : "%H:%i";
+    // agrupa as leituras em faixas de tempo (segundos): 1h = 1 ponto/min, 24h = 1 a cada 5 min, 7d = 1 por hora
+    const faixa = periodo === "1h" ? 60 : periodo === "7d" ? 3600 : 300;
 
     return database.executar(`
-        SELECT DATE_FORMAT(l.dt_hr_leitura, '${formato}') AS horario, l.valor AS ramPct
+        SELECT DATE_FORMAT(MIN(l.dt_hr_leitura), '${formato}') AS horario,
+               ROUND(AVG(l.valor), 1) AS ramPct
         ${JOIN_LEITURA}
         WHERE cm.fk_maquina = ${idMaquina} AND cc.tipo = 'RAM' AND cc.unidade_medida = '%'
           AND l.dt_hr_leitura >= NOW() - INTERVAL ${filtro}
-        ORDER BY l.dt_hr_leitura ASC;
+        GROUP BY FLOOR(UNIX_TIMESTAMP(l.dt_hr_leitura) / ${faixa})
+        ORDER BY MIN(l.dt_hr_leitura) ASC;
     `);
 }
 
 function buscarSerieVazamento(idMaquina) {
     return database.executar(`
-        SELECT 
-            DATE_FORMAT(MIN(l.dt_hr_leitura), '%H:%i') AS horario,
-            ROUND(AVG(l.valor), 1) AS ramPct
-        ${JOIN_LEITURA}
-        WHERE cm.fk_maquina = ${idMaquina} 
-          AND cc.tipo = 'RAM' 
-          AND cc.unidade_medida = '%'
-          AND l.dt_hr_leitura >= NOW() - INTERVAL 6 HOUR
-        GROUP BY FLOOR(UNIX_TIMESTAMP(l.dt_hr_leitura) / 300)
-        ORDER BY MIN(l.dt_hr_leitura) ASC
-        LIMIT 12;
+        SELECT horario, ramPct FROM (
+            SELECT
+                DATE_FORMAT(MIN(l.dt_hr_leitura), '%H:%i') AS horario,
+                ROUND(AVG(l.valor), 1) AS ramPct,
+                MIN(l.dt_hr_leitura) AS ts
+            ${JOIN_LEITURA}
+            WHERE cm.fk_maquina = ${idMaquina}
+              AND cc.tipo = 'RAM'
+              AND cc.unidade_medida = '%'
+              AND l.dt_hr_leitura >= NOW() - INTERVAL 6 HOUR
+            GROUP BY FLOOR(UNIX_TIMESTAMP(l.dt_hr_leitura) / 300)
+            ORDER BY ts DESC
+            LIMIT 12
+        ) recentes
+        ORDER BY ts ASC;
     `);
 }
 
