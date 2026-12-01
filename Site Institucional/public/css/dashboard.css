@@ -192,6 +192,45 @@ h1 {
     margin-top: auto;
 }
 
+.menu_lateral_rodape::before {
+    content: "";
+    height: 1px;
+    margin: 2px 4px 4px;
+    background: rgba(255, 255, 255, 0.14);
+}
+
+.menu_lateral_rodape .menu_grupo {
+    display: grid;
+    gap: 8px;
+}
+
+.menu_lateral_rodape .menu_suporte,
+.menu_lateral_rodape .menu_sair {
+    display: block;
+    padding: 9px 12px;
+    border-radius: 8px;
+    font-weight: 600;
+    transition: background 0.2s ease, color 0.2s ease;
+}
+
+.menu_lateral_rodape .menu_suporte {
+    color: rgba(255, 255, 255, 0.9);
+}
+
+.menu_lateral_rodape .menu_suporte:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.menu_lateral_rodape .menu_sair {
+    color: #fecaca;
+    background: rgba(185, 28, 28, 0.2);
+}
+
+.menu_lateral_rodape .menu_sair:hover {
+    color: #ffffff;
+    background: rgba(220, 38, 38, 0.42);
+}
+
 .botao_lateral {
     width: 100%;
     color: var(--cor-primaria);

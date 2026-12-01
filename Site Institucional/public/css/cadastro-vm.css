@@ -125,6 +125,15 @@ h1 {
     font-weight: 600;
 }
 
+.botao_link.botao_sair {
+    color: #b91c1c;
+}
+
+.botao_link.botao_sair:hover {
+    color: #dc2626;
+}
+
+
 .botao {
     display: inline-flex;
     align-items: center;
