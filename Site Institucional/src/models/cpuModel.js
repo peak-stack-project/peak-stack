@@ -1,4 +1,3 @@
-var mysql = require("mysql2");
 var database = require("../database/config")
 
 function buscarDadosBoxplot(fkEmpresa, idMaquina, horaInicial) {
@@ -30,7 +29,6 @@ function buscarDadosBoxplot(fkEmpresa, idMaquina, horaInicial) {
         ORDER BY hora, l.dt_hr_leitura;
     `;
 
-    console.log("Executando a instrução SQL: \n" + instrucao);
     return database.executar(instrucao);
 }
 
@@ -59,7 +57,6 @@ function buscarMaiorPico(fkEmpresa, idMaquina) {
         LIMIT 1;
     `;
 
-    console.log("Executando a instrução SQL: \n" + instrucao);
     return database.executar(instrucao);
 }
 
@@ -92,7 +89,6 @@ function buscarFaixaMaisEstavel(fkEmpresa, idMaquina) {
         LIMIT 1;
     `;
 
-    console.log("Executando a instrução SQL: \n" + instrucao);
     return database.executar(instrucao);
 }
 
@@ -122,7 +118,6 @@ function buscarRankingCpuElevada(fkEmpresa, idMaquina) {
         LIMIT 6;
     `;
 
-    console.log("Executando a instrução SQL: \n" + instrucao);
     return database.executar(instrucao);
 }
 
@@ -151,7 +146,6 @@ function buscarMediasPorHora(fkEmpresa, idMaquina) {
         ORDER BY dia, hora;
     `;
 
-    console.log("Executando a instrução SQL: \n" + instrucao);
     return database.executar(instrucao);
 }
 

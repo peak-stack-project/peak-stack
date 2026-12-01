@@ -1,13 +1,16 @@
 var mysql = require("mysql2");
 
-// CONEXÃO DO BANCO MYSQL SERVER
-var mySqlConfig = {
+// Pool compartilhado para evitar abrir uma conexão TCP nova a cada consulta.
+var pool = mysql.createPool({
     host: process.env.DB_HOST,
     database: process.env.DB_DATABASE,
     user: process.env.DB_USER,
     password: process.env.DB_PASSWORD,
-    port: process.env.DB_PORT
-};
+    port: process.env.DB_PORT,
+    waitForConnections: true,
+    connectionLimit: 10,
+    queueLimit: 0
+});
 
 function executar(instrucao) {
 
@@ -17,18 +20,11 @@ function executar(instrucao) {
     }
 
     return new Promise(function (resolve, reject) {
-        var conexao = mysql.createConnection(mySqlConfig);
-        conexao.connect();
-        conexao.query(instrucao, function (erro, resultados) {
-            conexao.end();
+        pool.query(instrucao, function (erro, resultados) {
             if (erro) {
-                reject(erro);
+                return reject(erro);
             }
-            console.log(resultados);
             resolve(resultados);
-        });
-        conexao.on('error', function (erro) {
-            return ("ERRO NO MySQL SERVER: ", erro.sqlMessage);
         });
     });
 }
