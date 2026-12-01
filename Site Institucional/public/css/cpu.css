@@ -214,3 +214,8 @@
     font-weight: 500;
     color: #17171a;
 }
+
+.lista_ranking.lista_risco li {
+    grid-template-columns: 44px 20px 1fr 1fr;
+    column-gap: 8px;
+}
