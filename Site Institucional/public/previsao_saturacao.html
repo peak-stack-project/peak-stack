@@ -63,8 +63,6 @@
             </div>
         </header>
 
-        <nav class="sat_servidores" id="servidores" aria-label="Escolha o servidor"></nav>
-
         <p class="sat_mensagem" id="mensagem" role="status"></p>
 
         <section class="kpis_monitoramento" aria-label="Indicadores do servidor selecionado">
@@ -129,24 +127,28 @@
                 </div>
             </div>
         </section>
+        
+        <div class="sat_linha_grafico">
+            <nav class="sat_servidores" id="servidores" aria-label="Escolha o servidor"></nav>
 
-        <article class="det_cartao">
-            <div class="det_grafico_topo">
-                <div>
-                    <h2>Regressão linear — uso de disco</h2>
-                    <p class="det_cartao_sub" id="graficoSub">Selecione um servidor</p>
+            <article class="det_cartao">
+                <div class="det_grafico_topo">
+                    <div>
+                        <h2>Regressão linear — uso de disco</h2>
+                        <p class="det_cartao_sub" id="graficoSub">Selecione um servidor</p>
+                    </div>
+                    <div class="det_legenda">
+                        <span><i style="background:#2b65ca"></i>Uso real (média diária)</span>
+                        <span><i class="sat_leg_tracejada" style="--cor:#0f1f3d"></i>Regressão linear</span>
+                        <span><i style="background:#ef4444"></i>Limite 100%</span>
+                        <span><i class="sat_leg_pontilhada" style="--cor:#f59e0b"></i>Alerta 80%</span>
+                    </div>
                 </div>
-                <div class="det_legenda">
-                    <span><i style="background:#2b65ca"></i>Uso real (média diária)</span>
-                    <span><i class="sat_leg_tracejada" style="--cor:#0f1f3d"></i>Regressão linear</span>
-                    <span><i style="background:#ef4444"></i>Limite 100%</span>
-                    <span><i class="sat_leg_pontilhada" style="--cor:#f59e0b"></i>Alerta 80%</span>
-                </div>
-            </div>
-            <div class="sat_grafico"><canvas id="graficoRegressao"></canvas></div>
-            <p class="sat_vazio" id="graficoVazio" hidden>Este servidor ainda não tem leituras suficientes (mínimo de 5
-                dias) para traçar a tendência.</p>
-        </article>
+                <div class="sat_grafico"><canvas id="graficoRegressao"></canvas></div>
+                <p class="sat_vazio" id="graficoVazio" hidden>Este servidor ainda não tem leituras suficientes (mínimo de 5
+                    dias) para traçar a tendência.</p>
+            </article>
+        </div>
 
         <section class="ranking_monitoramento">
             <div class="titulo_ranking">
