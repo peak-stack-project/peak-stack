@@ -256,6 +256,106 @@ function eventosRedeRecentes(idEmpresa) {
     return database.executar(instrucaoSql);
 }
 
+// Resumo por servidor e métrica nas últimas 24 horas (para relatório PDF).
+function resumoServidoresRede24h(idEmpresa) {
+    var instrucaoSql = `
+        SELECT m.id AS idMaquina,
+               m.nome AS servidor,
+               e.nome_fantasia AS empresa,
+               cc.codigo,
+               ROUND(AVG(l.valor), 2) AS media,
+               MAX(l.valor) AS pico,
+               MIN(l.valor) AS minimo,
+               SUM(l.valor) AS soma,
+               COUNT(l.id) AS qtdLeituras,
+               MAX(CASE
+                       WHEN d.situacao = 'Crítico' THEN 2
+                       WHEN d.situacao = 'Alerta' THEN 1
+                       ELSE 0
+                   END) AS piorNivel,
+               SUM(CASE WHEN d.situacao = 'Alerta' THEN 1 ELSE 0 END) AS qtdAlertas,
+               SUM(CASE WHEN d.situacao = 'Crítico' THEN 1 ELSE 0 END) AS qtdCriticos
+        FROM maquina m
+        JOIN empresa e ON e.id = m.fk_empresa
+        JOIN config_maq cm ON cm.fk_maquina = m.id
+        JOIN componentes c ON c.id = cm.fk_componentes
+        JOIN configuracao_comp cc ON cc.id = c.fk_configuracao_comp AND cc.biblioteca = 'interno'
+        JOIN leitura l ON l.fk_config_maq = cm.id
+        LEFT JOIN discretizada d ON d.fk_leitura = l.id
+        WHERE m.fk_empresa = ${idEmpresa}
+          AND l.dt_hr_leitura >= NOW() - INTERVAL 24 HOUR
+        GROUP BY m.id, m.nome, e.nome_fantasia, cc.codigo;
+    `;
+    return database.executar(instrucaoSql);
+}
+
+// Série consolidada por minuto das últimas 24 horas para picos e detecção de anomalias no relatório.
+function resumoPorMinutoRede24h(idEmpresa) {
+    var instrucaoSql = `
+        SELECT t.chave_min,
+               t.data_hora,
+               t.hora,
+               t.codigo,
+               ROUND(SUM(t.valor_maq), 2) AS valor,
+               MAX(t.pico_maq) AS pico
+        FROM (
+            SELECT DATE_FORMAT(l.dt_hr_leitura, '%Y-%m-%d %H:%i') AS chave_min,
+                   DATE_FORMAT(l.dt_hr_leitura, '%d/%m %H:%i') AS data_hora,
+                   HOUR(l.dt_hr_leitura) AS hora,
+                   m.id AS fk_maquina,
+                   cc.codigo,
+                   CASE
+                       WHEN cc.codigo IN ('novas_conexoes', 'portas_novas') THEN SUM(l.valor)
+                       ELSE AVG(l.valor)
+                   END AS valor_maq,
+                   MAX(l.valor) AS pico_maq
+            FROM leitura l
+            JOIN config_maq cm ON cm.id = l.fk_config_maq
+            JOIN maquina m ON m.id = cm.fk_maquina
+            JOIN componentes c ON c.id = cm.fk_componentes
+            JOIN configuracao_comp cc ON cc.id = c.fk_configuracao_comp
+            WHERE m.fk_empresa = ${idEmpresa}
+              AND cc.biblioteca = 'interno'
+              AND cc.codigo IN ('total', 'novas_conexoes', 'syn_recv', 'portas_novas')
+              AND l.dt_hr_leitura >= NOW() - INTERVAL 24 HOUR
+            GROUP BY chave_min, data_hora, hora, m.id, cc.codigo
+        ) AS t
+        GROUP BY t.chave_min, t.data_hora, t.hora, t.codigo
+        ORDER BY t.chave_min;
+    `;
+    return database.executar(instrucaoSql);
+}
+
+// Histórico completo de eventos de Alerta/Crítico de rede nas últimas 24 horas.
+function eventosRede24h(idEmpresa) {
+    var instrucaoSql = `
+        SELECT DATE_FORMAT(l.dt_hr_leitura, '%d/%m %H:%i') AS dataHora,
+               m.nome AS servidor,
+               c.nome AS componente,
+               cc.codigo,
+               d.situacao,
+               MAX(l.valor) AS pico,
+               COUNT(*) AS ocorrencias,
+               MAX(l.dt_hr_leitura) AS ultima
+        FROM discretizada d
+        JOIN leitura l ON l.id = d.fk_leitura
+        JOIN config_maq cm ON cm.id = l.fk_config_maq
+        JOIN maquina m ON m.id = cm.fk_maquina
+        JOIN componentes c ON c.id = cm.fk_componentes
+        JOIN configuracao_comp cc ON cc.id = c.fk_configuracao_comp
+        WHERE m.fk_empresa = ${idEmpresa}
+          AND cc.biblioteca = 'interno'
+          AND d.situacao IN ('Alerta', 'Crítico')
+          AND l.dt_hr_leitura >= NOW() - INTERVAL 24 HOUR
+        GROUP BY DATE_FORMAT(l.dt_hr_leitura, '%Y-%m-%d %H:%i'),
+                 DATE_FORMAT(l.dt_hr_leitura, '%d/%m %H:%i'),
+                 m.nome, c.nome, cc.codigo, d.situacao
+        ORDER BY ultima DESC
+        LIMIT 50;
+    `;
+    return database.executar(instrucaoSql);
+}
+
 module.exports = {
     ultimasLeituras,
     serieHoraria,
@@ -266,5 +366,8 @@ module.exports = {
     serieRedeRecente,
     baselineRedePorHora,
     portasNovasUltimaHora,
-    eventosRedeRecentes
+    eventosRedeRecentes,
+    resumoServidoresRede24h,
+    resumoPorMinutoRede24h,
+    eventosRede24h
 };

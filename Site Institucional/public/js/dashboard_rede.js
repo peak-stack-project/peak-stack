@@ -249,5 +249,420 @@ function carregarDashboard() {
         .finally(function () { carregando = false; });
 }
 
+function capturarGraficoBase64(canvasId) {
+    var canvas = document.getElementById(canvasId);
+    if (!canvas || !canvas.width || !canvas.height) return null;
+
+    var temp = document.createElement("canvas");
+    temp.width = canvas.width;
+    temp.height = canvas.height;
+    var ctx = temp.getContext("2d");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, temp.width, temp.height);
+    ctx.drawImage(canvas, 0, 0);
+
+    return {
+        dataUrl: temp.toDataURL("image/png", 1.0),
+        ratio: canvas.width / canvas.height
+    };
+}
+
+function desenharImagemAjustada(doc, img, x, y, w, h) {
+    if (!img) return;
+    var imgW = w;
+    var imgH = imgW / img.ratio;
+    if (imgH > h) {
+        imgH = h;
+        imgW = imgH * img.ratio;
+    }
+    var offX = x + (w - imgW) / 2;
+    var offY = y + (h - imgH) / 2;
+    doc.addImage(img.dataUrl, "PNG", offX, offY, imgW, imgH);
+}
+
+function garantirEspacoPdf(doc, y, alturaNecessaria) {
+    if (y + alturaNecessaria > 278) {
+        doc.addPage();
+        return 18;
+    }
+    return y;
+}
+
+function desenharTituloSecaoPdf(doc, titulo, y) {
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11);
+    doc.setTextColor(15, 31, 61);
+    doc.text(titulo, 14, y);
+    doc.setDrawColor(226, 232, 240);
+    doc.setLineWidth(0.35);
+    doc.line(14, y + 2, 196, y + 2);
+    return y + 7;
+}
+
+function desenharCardKpiPdf(doc, x, y, w, h, corDestaque, rotulo, valor, detalhe) {
+    doc.setFillColor(248, 250, 252);
+    doc.setDrawColor(226, 232, 240);
+    doc.setLineWidth(0.3);
+    doc.roundedRect(x, y, w, h, 2, 2, "FD");
+
+    doc.setFillColor(corDestaque[0], corDestaque[1], corDestaque[2]);
+    doc.rect(x, y, 2.2, h, "F");
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7);
+    doc.setTextColor(100, 116, 139);
+    doc.text(rotulo, x + 5, y + 6);
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(14);
+    doc.setTextColor(15, 31, 61);
+    doc.text(String(valor), x + 5, y + 14.5);
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7.2);
+    doc.setTextColor(82, 97, 125);
+    var linhasDet = doc.splitTextToSize(String(detalhe || ""), w - 7);
+    doc.text(linhasDet[0] || "", x + 5, y + 20.5);
+}
+
+function gerarRelatorioPdf() {
+    if (!idEmpresa) {
+        alert("Empresa não identificada na sessão. Faça login novamente.");
+        return;
+    }
+    if (!window.jspdf || !window.jspdf.jsPDF) {
+        alert("Biblioteca de PDF não carregou. Recarregue a página e tente novamente.");
+        return;
+    }
+
+    var btn = document.getElementById("btn_relatorio_pdf");
+    if (btn) {
+        btn.disabled = true;
+        btn.textContent = "Gerando PDF...";
+    }
+
+    fetch(`/dashboard/seguranca/${idEmpresa}/relatorio`)
+        .then(function (r) {
+            if (!r.ok) throw new Error("HTTP " + r.status);
+            return r.json();
+        })
+        .then(function (dados) {
+            var jsPDF = window.jspdf.jsPDF;
+            var doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+            var resumo = dados.resumo || {};
+            var servidores = dados.servidores || [];
+            var eventos = dados.eventos || [];
+            var anomalias = dados.anomalias || [];
+            var diagnostico = dados.diagnostico || [];
+            var agora = new Date();
+            var dataEmissao = agora.toLocaleString("pt-BR", {
+                day: "2-digit", month: "2-digit", year: "numeric",
+                hour: "2-digit", minute: "2-digit"
+            });
+            var usuario = sessionStorage.NOME_USUARIO || "Analista";
+
+            doc.setFillColor(15, 31, 61);
+            doc.rect(0, 0, 210, 31, "F");
+
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(8.5);
+            doc.setTextColor(96, 165, 250);
+            doc.text("PEAKSTACK", 14, 9.5);
+
+            doc.setFontSize(15.5);
+            doc.setTextColor(255, 255, 255);
+            doc.text("Relatório de Segurança de Rede", 14, 17.5);
+
+            doc.setFont("helvetica", "normal");
+            doc.setFontSize(8.2);
+            doc.setTextColor(203, 213, 225);
+            doc.text("Monitoramento de Conexões, Anomalias e Prevenção de Ataques", 14, 24);
+
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(8.5);
+            doc.setTextColor(255, 255, 255);
+            doc.text("Empresa: " + (dados.empresa || "PeakStack"), 196, 9.5, { align: "right" });
+
+            doc.setFont("helvetica", "normal");
+            doc.setFontSize(7.8);
+            doc.setTextColor(203, 213, 225);
+            doc.text("Período: " + (dados.periodo || "Últimas 24 horas"), 196, 15, { align: "right" });
+            doc.text("Emissão: " + dataEmissao, 196, 20, { align: "right" });
+            doc.text("Gerado por: " + usuario, 196, 25, { align: "right" });
+
+            var y = 39;
+            y = desenharTituloSecaoPdf(doc, "1. Resumo Executivo (Últimas 24 horas)", y);
+
+            var cardW = 43.25;
+            var gap = 3;
+            var corSyn = resumo.picoSyn >= LIMITE_SYN_CRITICO
+                ? [239, 68, 68]
+                : resumo.picoSyn >= LIMITE_SYN_ALERTA ? [245, 158, 11] : [22, 163, 74];
+
+            desenharCardKpiPdf(
+                doc, 14, y, cardW, 24, [43, 101, 202],
+                "PICO CONEXÕES ATIVAS",
+                numero(resumo.picoConexoes),
+                "Média: " + numero(resumo.mediaConexoes) + (resumo.horaPicoConexoes ? " | " + resumo.horaPicoConexoes : "")
+            );
+            desenharCardKpiPdf(
+                doc, 14 + (cardW + gap), y, cardW, 24, [22, 163, 74],
+                "PICO NOVAS / MIN",
+                numero(resumo.picoNovasPorMinuto),
+                "Média: " + numero(resumo.mediaNovasPorMinuto) + " por min"
+            );
+            desenharCardKpiPdf(
+                doc, 14 + (cardW + gap) * 2, y, cardW, 24, corSyn,
+                "PICO SYN_RECV",
+                numero(resumo.picoSyn),
+                textoSyn(resumo.picoSyn) || "Dentro do normal"
+            );
+            desenharCardKpiPdf(
+                doc, 14 + (cardW + gap) * 3, y, cardW, 24, [99, 102, 241],
+                "PORTAS / ANOMALIAS",
+                numero(resumo.portasAbertasAtuais) + " abertas",
+                numero(resumo.portasNovas24h) + " nova(s) | " + numero(resumo.minutosAnomalos) + " anôm."
+            );
+
+            y += 27.5;
+            doc.setFillColor(241, 245, 249);
+            doc.roundedRect(14, y, 182, 8, 1.5, 1.5, "F");
+            doc.setFont("helvetica", "normal");
+            doc.setFontSize(7.8);
+            doc.setTextColor(51, 65, 85);
+            var linhaResumo =
+                "Servidores online: " + numero(resumo.servidoresOnline) + "/" + numero(resumo.totalServidores) +
+                "   |   Alertas (24h): " + numero(resumo.totalAlertas) +
+                "   |   Críticos (24h): " + numero(resumo.totalCriticos) +
+                "   |   Erros de pacotes: " + numero(resumo.totalErrosPacotes) +
+                "   |   Descartes: " + numero(resumo.totalDescartados);
+            doc.text(linhaResumo, 105, y + 5.2, { align: "center" });
+
+            y += 14;
+            y = desenharTituloSecaoPdf(doc, "2. Diagnóstico Automático", y);
+
+            doc.setFont("helvetica", "normal");
+            doc.setFontSize(8.3);
+            var blocosDiag = diagnostico.map(function (texto) {
+                return doc.splitTextToSize("- " + texto, 173);
+            });
+            var totalLinhasDiag = blocosDiag.reduce(function (acc, l) { return acc + l.length; }, 0);
+            var alturaDiag = Math.max(14, totalLinhasDiag * 4.3 + blocosDiag.length * 1.5 + 6);
+
+            y = garantirEspacoPdf(doc, y, alturaDiag + 4);
+            doc.setFillColor(240, 245, 255);
+            doc.setDrawColor(219, 234, 254);
+            doc.roundedRect(14, y, 182, alturaDiag, 2, 2, "FD");
+            doc.setFillColor(43, 101, 202);
+            doc.rect(14, y, 2.2, alturaDiag, "F");
+
+            doc.setTextColor(30, 41, 59);
+            var yDiag = y + 5.5;
+            blocosDiag.forEach(function (linhas) {
+                doc.text(linhas, 19, yDiag);
+                yDiag += linhas.length * 4.3 + 1.5;
+            });
+
+            y += alturaDiag + 8;
+            var imgConexoes = capturarGraficoBase64("graficoConexoes");
+            var imgEstados = capturarGraficoBase64("graficoEstados");
+            var imgTrafego = capturarGraficoBase64("graficoIps");
+
+            if (imgConexoes || imgEstados || imgTrafego) {
+                y = garantirEspacoPdf(doc, y, 66);
+                y = desenharTituloSecaoPdf(doc, "3. Visão Gráfica da Dashboard", y);
+
+                if (imgConexoes) {
+                    doc.setFillColor(255, 255, 255);
+                    doc.setDrawColor(226, 232, 240);
+                    doc.roundedRect(14, y, 182, 54, 2, 2, "FD");
+                    doc.setFont("helvetica", "bold");
+                    doc.setFontSize(8.2);
+                    doc.setTextColor(51, 65, 85);
+                    doc.text("Conexões nos últimos 60 minutos (com limite de anomalia)", 18, y + 5.5);
+                    desenharImagemAjustada(doc, imgConexoes, 17, y + 8, 176, 44);
+                    y += 58;
+                }
+
+                if (imgEstados || imgTrafego) {
+                    y = garantirEspacoPdf(doc, y, 54);
+                    if (imgEstados) {
+                        doc.setFillColor(255, 255, 255);
+                        doc.setDrawColor(226, 232, 240);
+                        doc.roundedRect(14, y, 89, 50, 2, 2, "FD");
+                        doc.setFont("helvetica", "bold");
+                        doc.setFontSize(8.2);
+                        doc.setTextColor(51, 65, 85);
+                        doc.text("Conexões por estado (Atual)", 18, y + 5.5);
+                        desenharImagemAjustada(doc, imgEstados, 16, y + 8, 85, 40);
+                    }
+                    if (imgTrafego) {
+                        doc.setFillColor(255, 255, 255);
+                        doc.setDrawColor(226, 232, 240);
+                        doc.roundedRect(107, y, 89, 50, 2, 2, "FD");
+                        doc.setFont("helvetica", "bold");
+                        doc.setFontSize(8.2);
+                        doc.setTextColor(51, 65, 85);
+                        doc.text("Tráfego por Servidor (Download / Upload Mbps)", 111, y + 5.5);
+                        desenharImagemAjustada(doc, imgTrafego, 109, y + 8, 85, 40);
+                    }
+                    y += 56;
+                }
+            }
+
+            y = garantirEspacoPdf(doc, y, 40);
+            y = desenharTituloSecaoPdf(doc, "4. Resumo por Servidor (Últimas 24 horas)", y);
+
+            if (servidores.length === 0) {
+                doc.setFont("helvetica", "normal");
+                doc.setFontSize(8.5);
+                doc.setTextColor(100, 116, 139);
+                doc.text("Nenhum servidor com leituras de rede nas últimas 24 horas.", 14, y + 3);
+                y += 10;
+            } else {
+                doc.autoTable({
+                    startY: y,
+                    margin: { left: 14, right: 14 },
+                    head: [[
+                        "Servidor", "Status", "Média Conex.", "Pico Conex.",
+                        "Pico SYN", "Portas (Novas)", "Down / Up (Mbps)", "Alertas / Crít."
+                    ]],
+                    body: servidores.map(function (s) {
+                        var statusTxt = s.offline ? s.status + " (Off)" : s.status;
+                        return [
+                            s.servidor,
+                            statusTxt,
+                            numero(s.mediaConexoes),
+                            numero(s.picoConexoes),
+                            numero(s.picoSyn),
+                            numero(s.portasAbertas) + " (+" + numero(s.portasNovas) + ")",
+                            s.picoDownload + " / " + s.picoUpload,
+                            s.qtdAlertas + " / " + s.qtdCriticos
+                        ];
+                    }),
+                    styles: { font: "helvetica", fontSize: 7.8, cellPadding: 2.5, textColor: [30, 41, 59] },
+                    headStyles: { fillColor: [15, 31, 61], textColor: [255, 255, 255], fontStyle: "bold" },
+                    alternateRowStyles: { fillColor: [248, 250, 252] },
+                    didParseCell: function (hook) {
+                        if (hook.section === "body" && hook.column.index === 1) {
+                            var txt = String(hook.cell.raw || "");
+                            if (txt.indexOf("Crítico") === 0) {
+                                hook.cell.styles.textColor = [220, 38, 38];
+                                hook.cell.styles.fontStyle = "bold";
+                            } else if (txt.indexOf("Alerta") === 0) {
+                                hook.cell.styles.textColor = [217, 119, 6];
+                                hook.cell.styles.fontStyle = "bold";
+                            } else {
+                                hook.cell.styles.textColor = [22, 163, 74];
+                                hook.cell.styles.fontStyle = "bold";
+                            }
+                        }
+                    }
+                });
+                y = doc.lastAutoTable.finalY + 10;
+            }
+
+            y = garantirEspacoPdf(doc, y, 36);
+            y = desenharTituloSecaoPdf(doc, "5. Histórico de Eventos de Segurança (Últimas 24 horas)", y);
+
+            if (eventos.length === 0) {
+                doc.setFillColor(240, 253, 244);
+                doc.setDrawColor(187, 247, 208);
+                doc.roundedRect(14, y, 182, 10, 2, 2, "FD");
+                doc.setFont("helvetica", "normal");
+                doc.setFontSize(8.3);
+                doc.setTextColor(21, 128, 61);
+                doc.text("Nenhum evento de Alerta ou Crítico registrado nas últimas 24 horas.", 18, y + 6.3);
+                y += 16;
+            } else {
+                doc.autoTable({
+                    startY: y,
+                    margin: { left: 14, right: 14 },
+                    head: [["Data / Hora", "Servidor", "Métrica", "Nível", "Valor Pico", "Ocorrências"]],
+                    body: eventos.map(function (ev) {
+                        return [
+                            ev.dataHora,
+                            ev.servidor,
+                            ev.componente,
+                            ev.nivel,
+                            numero(ev.pico),
+                            numero(ev.ocorrencias)
+                        ];
+                    }),
+                    styles: { font: "helvetica", fontSize: 7.8, cellPadding: 2.4, textColor: [30, 41, 59] },
+                    headStyles: { fillColor: [15, 31, 61], textColor: [255, 255, 255], fontStyle: "bold" },
+                    alternateRowStyles: { fillColor: [248, 250, 252] },
+                    didParseCell: function (hook) {
+                        if (hook.section === "body" && hook.column.index === 3) {
+                            if (hook.cell.raw === "Crítico") {
+                                hook.cell.styles.textColor = [220, 38, 38];
+                                hook.cell.styles.fontStyle = "bold";
+                            } else if (hook.cell.raw === "Alerta") {
+                                hook.cell.styles.textColor = [217, 119, 6];
+                                hook.cell.styles.fontStyle = "bold";
+                            }
+                        }
+                    }
+                });
+                y = doc.lastAutoTable.finalY + 10;
+            }
+
+            if (anomalias.length > 0) {
+                y = garantirEspacoPdf(doc, y, 36);
+                y = desenharTituloSecaoPdf(doc, "6. Maiores Picos de Anomalia por Baseline (Top 10 - 24h)", y);
+                doc.autoTable({
+                    startY: y,
+                    margin: { left: 14, right: 14 },
+                    head: [["Data / Hora", "Conexões Registradas", "Limite (Média + 2 desvios)", "Acima do Limite"]],
+                    body: anomalias.map(function (a) {
+                        return [
+                            a.dataHora,
+                            numero(a.conexoes),
+                            numero(a.limite),
+                            "+" + a.excessoPercent + "%"
+                        ];
+                    }),
+                    styles: { font: "helvetica", fontSize: 7.8, cellPadding: 2.4, textColor: [30, 41, 59] },
+                    headStyles: { fillColor: [15, 31, 61], textColor: [255, 255, 255], fontStyle: "bold" },
+                    alternateRowStyles: { fillColor: [248, 250, 252] }
+                });
+            }
+
+            var totalPaginas = doc.internal.getNumberOfPages();
+            for (var p = 1; p <= totalPaginas; p++) {
+                doc.setPage(p);
+                doc.setDrawColor(226, 232, 240);
+                doc.setLineWidth(0.3);
+                doc.line(14, 286, 196, 286);
+                doc.setFont("helvetica", "normal");
+                doc.setFontSize(7.5);
+                doc.setTextColor(148, 163, 184);
+                doc.text("PeakStack - Relatório de Segurança de Rede (Últimas 24 horas)", 14, 291);
+                doc.text("Página " + p + " de " + totalPaginas, 196, 291, { align: "right" });
+            }
+
+            var pad = function (n) { return String(n).padStart(2, "0"); };
+            var nomeArquivo = "relatorio_seguranca_rede_" +
+                agora.getFullYear() + "-" + pad(agora.getMonth() + 1) + "-" + pad(agora.getDate()) +
+                "_" + pad(agora.getHours()) + "h" + pad(agora.getMinutes()) + ".pdf";
+            doc.save(nomeArquivo);
+        })
+        .catch(function (erro) {
+            console.log("Erro ao gerar relatório PDF:", erro);
+            alert("Não foi possível gerar o relatório PDF. Verifique o console para mais detalhes.");
+        })
+        .finally(function () {
+            if (btn) {
+                btn.disabled = false;
+                btn.textContent = "Baixar Relatório (24h)";
+            }
+        });
+}
+
+var btnRelatorioPdf = document.getElementById("btn_relatorio_pdf");
+if (btnRelatorioPdf) {
+    btnRelatorioPdf.addEventListener("click", gerarRelatorioPdf);
+}
+
 carregarDashboard();
 setInterval(carregarDashboard, 5000);

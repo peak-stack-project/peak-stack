@@ -330,4 +330,307 @@ function seguranca(req, res) {
     });
 }
 
-module.exports = { visaoGeral, detalheMaquina, seguranca };
+function montarDiagnostico24h(resumo, servidores) {
+    var notas = [];
+
+    if (servidores.length === 0) {
+        notas.push("Nenhuma leitura de segurança de rede foi registrada nas últimas 24 horas.");
+        return notas;
+    }
+
+    if (resumo.picoSyn >= LIMITE_SYN_CRITICO) {
+        notas.push(
+            "Alerta crítico: o pico de conexões SYN_RECV atingiu " + resumo.picoSyn +
+            (resumo.horaPicoSyn ? " em " + resumo.horaPicoSyn : "") +
+            ", indício de possível tentativa de SYN flood. Recomenda-se revisar firewall e aplicar rate-limit."
+        );
+    } else if (resumo.picoSyn >= LIMITE_SYN_ALERTA) {
+        notas.push(
+            "Atenção: o pico de conexões SYN_RECV chegou a " + resumo.picoSyn +
+            (resumo.horaPicoSyn ? " em " + resumo.horaPicoSyn : "") +
+            " (acima do limite de alerta de " + LIMITE_SYN_ALERTA + "). Recomenda-se acompanhar a evolução."
+        );
+    } else {
+        notas.push(
+            "Conexões SYN_RECV mantiveram-se dentro do padrão normal nas últimas 24h (pico de " +
+            resumo.picoSyn + "), sem indícios de SYN flood."
+        );
+    }
+
+    if (resumo.minutosAnomalos > 0) {
+        notas.push(
+            "Foram identificados " + resumo.minutosAnomalos +
+            " minuto(s) com volume de conexões acima do limite de anomalia (média + 2 desvios padrão)" +
+            (resumo.picoConexoes != null
+                ? ", chegando ao pico de " + resumo.picoConexoes + " conexões" +
+                  (resumo.horaPicoConexoes ? " em " + resumo.horaPicoConexoes : "")
+                : "") + "."
+        );
+    } else {
+        notas.push("O volume total de conexões permaneceu dentro da faixa normal do baseline histórico.");
+    }
+
+    if (resumo.portasNovas24h > 0) {
+        notas.push(
+            "Foram detectadas " + resumo.portasNovas24h +
+            " abertura(s) de novas portas em escuta (LISTEN) nas últimas 24h. Valide se correspondem a serviços autorizados."
+        );
+    } else {
+        notas.push("Nenhuma nova porta em escuta (LISTEN) foi detectada nas últimas 24 horas.");
+    }
+
+    var maisExposto = servidores.find(function (s) { return s.status !== "Normal"; });
+    if (maisExposto) {
+        notas.push(
+            "Servidor mais exposto no período: " + maisExposto.servidor +
+            " (Status: " + maisExposto.status + ", pico de " + maisExposto.picoSyn +
+            " SYN_RECV e " + (maisExposto.qtdAlertas + maisExposto.qtdCriticos) + " ocorrência(s) de alerta/crítico)."
+        );
+    }
+
+    var uploadSuspeito = servidores.find(function (s) {
+        return s.picoUpload >= 1 && s.picoUpload > s.picoDownload * 2;
+    });
+    if (uploadSuspeito) {
+        notas.push(
+            "Tráfego de saída elevado em " + uploadSuspeito.servidor +
+            " (pico de upload de " + uploadSuspeito.picoUpload + " Mbps contra " +
+            uploadSuspeito.picoDownload + " Mbps de download): vale verificar possível transferência atípica de dados."
+        );
+    }
+
+    if (resumo.totalErrosPacotes > 0 || resumo.totalDescartados > 0) {
+        notas.push(
+            "Interfaces de rede contabilizaram " + resumo.totalErrosPacotes +
+            " erro(s) e " + resumo.totalDescartados + " pacote(s) descartado(s) no período."
+        );
+    }
+
+    return notas;
+}
+
+function relatorioSeguranca(req, res) {
+    var idEmpresa = Number(req.params.idEmpresa);
+    if (!idEmpresa || isNaN(idEmpresa)) {
+        return res.status(400).send("O idEmpresa está inválido!");
+    }
+
+    Promise.all([
+        dashboardModel.ultimasLeiturasRede(idEmpresa),
+        dashboardModel.resumoServidoresRede24h(idEmpresa),
+        dashboardModel.resumoPorMinutoRede24h(idEmpresa),
+        dashboardModel.baselineRedePorHora(idEmpresa),
+        dashboardModel.eventosRede24h(idEmpresa)
+    ]).then(function (r) {
+        var atuais = agruparRedePorMaquina(r[0]);
+        var mapaAtual = {};
+        atuais.forEach(function (a) { mapaAtual[a.idMaquina] = a; });
+
+        var estadosAtuais = { established: 0, timeWait: 0, closeWait: 0, synRecv: 0, outras: 0 };
+        var totalConexoesAtuais = 0;
+        var portasAbertasAtuais = 0;
+        atuais.forEach(function (s) {
+            totalConexoesAtuais += s.conexoes;
+            portasAbertasAtuais += s.portas;
+            estadosAtuais.established += s.established;
+            estadosAtuais.timeWait += s.timeWait;
+            estadosAtuais.closeWait += s.closeWait;
+            estadosAtuais.synRecv += s.syn;
+        });
+        var somaEstados = estadosAtuais.established + estadosAtuais.timeWait + estadosAtuais.closeWait + estadosAtuais.synRecv;
+        estadosAtuais.outras = Math.max(0, totalConexoesAtuais - somaEstados);
+
+        var mapaServ = {};
+        var nomeEmpresa = atuais.length ? atuais[0].empresa : "PeakStack";
+
+        r[1].forEach(function (l) {
+            nomeEmpresa = l.empresa || nomeEmpresa;
+            var atual = mapaAtual[l.idMaquina];
+            var s = mapaServ[l.idMaquina] || (mapaServ[l.idMaquina] = {
+                idMaquina: l.idMaquina,
+                servidor: l.servidor,
+                empresa: l.empresa,
+                mediaConexoes: 0,
+                picoConexoes: 0,
+                picoSyn: 0,
+                portasAbertas: atual ? atual.portas : 0,
+                portasNovas: 0,
+                picoDownload: 0,
+                picoUpload: 0,
+                errosPacotes: 0,
+                descartados: 0,
+                qtdAlertas: 0,
+                qtdCriticos: 0,
+                piorNivel: 0,
+                offline: atual ? atual.offline : true
+            });
+
+            var media = Number(l.media) || 0;
+            var pico = Number(l.pico) || 0;
+            var minimo = Number(l.minimo) || 0;
+            var soma = Number(l.soma) || 0;
+            var delta = Math.max(0, Math.round(pico - minimo));
+
+            if (l.codigo === "total") {
+                s.mediaConexoes = Math.round(media);
+                s.picoConexoes = Math.round(pico);
+            } else if (l.codigo === "syn_recv") {
+                s.picoSyn = Math.round(pico);
+            } else if (l.codigo === "portas_abertas" && !atual) {
+                s.portasAbertas = Math.round(pico);
+            } else if (l.codigo === "portas_novas") {
+                s.portasNovas = Math.round(soma);
+            } else if (l.codigo === "download_mbps") {
+                s.picoDownload = Number(pico.toFixed(2));
+            } else if (l.codigo === "upload_mbps") {
+                s.picoUpload = Number(pico.toFixed(2));
+            } else if (l.codigo === "erros") {
+                s.errosPacotes = delta;
+            } else if (l.codigo === "descartados") {
+                s.descartados = delta;
+            }
+
+            s.piorNivel = Math.max(s.piorNivel, Number(l.piorNivel) || 0);
+            s.qtdAlertas += Number(l.qtdAlertas) || 0;
+            s.qtdCriticos += Number(l.qtdCriticos) || 0;
+        });
+
+        var servidores = Object.values(mapaServ).map(function (s) {
+            if (s.piorNivel >= 2 || s.picoSyn >= LIMITE_SYN_CRITICO) s.status = "Crítico";
+            else if (s.piorNivel >= 1 || s.picoSyn >= LIMITE_SYN_ALERTA) s.status = "Alerta";
+            else s.status = "Normal";
+            return s;
+        });
+
+        servidores.sort(function (a, b) {
+            return (PESO[b.status] - PESO[a.status]) ||
+                   (b.picoSyn - a.picoSyn) ||
+                   (b.picoConexoes - a.picoConexoes);
+        });
+
+        var baseline = montarBaseline(r[3]);
+        var somaTotal = 0;
+        var qtdTotal = 0;
+        var picoConexoes = null;
+        var horaPicoConexoes = null;
+
+        var somaNovas = 0;
+        var qtdNovas = 0;
+        var picoNovas = null;
+        var horaPicoNovas = null;
+
+        var picoSyn = 0;
+        var horaPicoSyn = null;
+        var portasNovas24h = 0;
+        var anomalias = [];
+
+        r[2].forEach(function (row) {
+            var val = Number(row.valor) || 0;
+            var pico = Number(row.pico) || 0;
+            var horaNum = Number(row.hora);
+
+            if (row.codigo === "total") {
+                var valArred = Math.round(val);
+                somaTotal += valArred;
+                qtdTotal++;
+                if (picoConexoes === null || valArred > picoConexoes) {
+                    picoConexoes = valArred;
+                    horaPicoConexoes = row.data_hora;
+                }
+                var b = baseline.total[horaNum];
+                if (b && b.media > 0) {
+                    var limite = Math.round(b.media + 2 * b.desvio);
+                    if (valArred > limite && limite > 0) {
+                        anomalias.push({
+                            dataHora: row.data_hora,
+                            conexoes: valArred,
+                            limite: limite,
+                            excessoPercent: Math.round(((valArred - limite) / limite) * 100)
+                        });
+                    }
+                }
+            } else if (row.codigo === "novas_conexoes") {
+                var novasArred = Math.round(val);
+                somaNovas += novasArred;
+                qtdNovas++;
+                if (picoNovas === null || novasArred > picoNovas) {
+                    picoNovas = novasArred;
+                    horaPicoNovas = row.data_hora;
+                }
+            } else if (row.codigo === "syn_recv") {
+                var synArred = Math.round(pico);
+                if (synArred > picoSyn) {
+                    picoSyn = synArred;
+                    horaPicoSyn = row.data_hora;
+                }
+            } else if (row.codigo === "portas_novas") {
+                portasNovas24h += Math.round(val);
+            }
+        });
+
+        var minutosAnomalos = anomalias.length;
+        anomalias.sort(function (a, b) { return b.excessoPercent - a.excessoPercent; });
+        var topAnomalias = anomalias.slice(0, 10);
+
+        var totalAlertas = 0;
+        var totalCriticos = 0;
+        var totalErrosPacotes = 0;
+        var totalDescartados = 0;
+        var servidoresOnline = 0;
+
+        servidores.forEach(function (s) {
+            totalAlertas += s.qtdAlertas;
+            totalCriticos += s.qtdCriticos;
+            totalErrosPacotes += s.errosPacotes;
+            totalDescartados += s.descartados;
+            if (!s.offline) servidoresOnline++;
+        });
+
+        var resumo = {
+            totalServidores: servidores.length,
+            servidoresOnline: servidoresOnline,
+            mediaConexoes: qtdTotal > 0 ? Math.round(somaTotal / qtdTotal) : null,
+            picoConexoes: picoConexoes,
+            horaPicoConexoes: horaPicoConexoes,
+            mediaNovasPorMinuto: qtdNovas > 0 ? Math.round(somaNovas / qtdNovas) : null,
+            picoNovasPorMinuto: picoNovas,
+            horaPicoNovas: horaPicoNovas,
+            picoSyn: picoSyn,
+            horaPicoSyn: horaPicoSyn,
+            portasAbertasAtuais: portasAbertasAtuais,
+            portasNovas24h: portasNovas24h,
+            minutosAnomalos: minutosAnomalos,
+            totalAlertas: totalAlertas,
+            totalCriticos: totalCriticos,
+            totalErrosPacotes: totalErrosPacotes,
+            totalDescartados: totalDescartados
+        };
+
+        var eventos = r[4].map(function (e) {
+            return {
+                dataHora: e.dataHora,
+                servidor: e.servidor,
+                componente: e.componente,
+                nivel: e.situacao,
+                pico: Number(e.pico),
+                ocorrencias: Number(e.ocorrencias)
+            };
+        });
+
+        res.json({
+            empresa: nomeEmpresa,
+            periodo: "Últimas 24 horas",
+            resumo: resumo,
+            estadosAtuais: estadosAtuais,
+            servidores: servidores,
+            eventos: eventos,
+            anomalias: topAnomalias,
+            diagnostico: montarDiagnostico24h(resumo, servidores)
+        });
+    }).catch(function (erro) {
+        console.log(erro);
+        res.status(500).json(erro.sqlMessage || String(erro));
+    });
+}
+
+module.exports = { visaoGeral, detalheMaquina, seguranca, relatorioSeguranca };

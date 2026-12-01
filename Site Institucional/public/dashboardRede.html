@@ -11,6 +11,42 @@
     <link rel="stylesheet" href="./css/dashboard.css">
     <script src="./js/sessao.js" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+    <style>
+        .topo_dashboard_rede {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+        }
+
+        .btn_relatorio_pdf {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 18px;
+            border: none;
+            border-radius: 10px;
+            background: #0F1F3D;
+            color: #ffffff;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s ease, transform 0.15s ease;
+            box-shadow: 0 4px 12px rgba(15, 31, 61, 0.16);
+        }
+
+        .btn_relatorio_pdf:hover:not(:disabled) {
+            background: #2b65ca;
+            transform: translateY(-1px);
+        }
+
+        .btn_relatorio_pdf:disabled {
+            opacity: 0.65;
+            cursor: wait;
+        }
+    </style>
 </head>
 
 <body class="corpo_dashboard">
@@ -47,12 +83,16 @@
     </aside>
     <main class="conteudo_dashboard">
 
-        <header class="topo_dashboard">
+        <header class="topo_dashboard topo_dashboard_rede">
 
             <div>
                 <span class="etiqueta">PeakStack</span>
                 <h1>Segurança de Rede</h1>
             </div>
+
+            <button type="button" class="btn_relatorio_pdf" id="btn_relatorio_pdf">
+                Baixar Relatório (24h)
+            </button>
 
         </header>
 
@@ -153,7 +193,7 @@
                         <span>Servidores ordenados por risco</span>
                     </div>
 
-                    <span class="tempo_real">Ultima Leitura</span>
+                    <span class="tempo_real">Última leitura</span>
                 </div>
 
                 <div class="tabela_monitoramento" id="tabela_ranking">
