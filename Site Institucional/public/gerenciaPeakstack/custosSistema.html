@@ -45,8 +45,12 @@
             <header class="container_inicial">
                 <div class="texto_inicial">
                     <h3>Custos e Previsões</h3>
+                    <p id="cotacaoCustos" class="nota_custos" role="status">Valores em USD enquanto a cotação é consultada.</p>
                 </div>
-                <button class="botao_relatorio" id="baixarRelatorio" type="button">Baixar relatório PDF</button>
+                <div class="acoes_cabecalho">
+                    <button class="botao_detalhes" id="abrirDetalhesInstancia" type="button" aria-haspopup="dialog">Detalhes da instância</button>
+                    <button class="botao_relatorio" id="baixarRelatorio" type="button">Baixar relatório PDF</button>
+                </div>
             </header>
 
             <section class="resumo_cards" aria-label="Resumo dos custos">
@@ -86,7 +90,7 @@
 
             <section class="painel_grafico" aria-labelledby="tituloUtilizacao">
                 <h2 id="tituloUtilizacao">Utilização dos Recursos Monitorados</h2>
-                <p class="nota_custos">Últimas métricas recebidas da própria EC2 da PeakStack. Os valores ajudam a avaliar a utilização da infraestrutura interna.</p>
+                <p class="nota_custos">Últimas métricas da EC2 da PeakStack.</p>
                 <div class="resumo_cards">
                     <article class="resumo_texto"><h3>CPU</h3><strong id="utilizacaoCpu">—</strong><span class="indicador">Utilização (%)</span><span id="capturaCpu" class="indicador">Sem leitura</span></article>
                     <article class="resumo_texto"><h3>RAM</h3><strong id="utilizacaoRam">—</strong><span class="indicador">Memória utilizada (%)</span><span id="capturaRam" class="indicador">Sem leitura</span></article>
@@ -94,6 +98,16 @@
                     <article class="resumo_texto"><h3>Capacidade EBS</h3><strong id="capacidadeEbs">—</strong><span class="indicador">Armazenamento provisionado (GiB)</span></article>
                 </div>
             </section>
+
+        </main>
+
+        <dialog class="detalhes_instancia" id="detalhesInstancia" aria-labelledby="tituloDetalhesInstancia">
+            <header class="titulo_com_legenda">
+                <h2 id="tituloDetalhesInstancia">Detalhes da instância</h2>
+                <form method="dialog">
+                    <button class="botao_detalhes" type="submit" autofocus>Fechar</button>
+                </form>
+            </header>
 
             <section class="painel_grafico" aria-labelledby="tituloInstancia">
                 <h2 id="tituloInstancia">Configuração da Instância</h2>
@@ -132,7 +146,7 @@
                     </table>
                 </div>
             </section>
-        </main>
+        </dialog>
     </div>
 </body>
 

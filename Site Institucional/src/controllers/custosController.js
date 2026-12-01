@@ -2,6 +2,20 @@ const { execFile } = require("node:child_process");
 const path = require("node:path");
 const model = require("../models/custos/custosModel");
 
+async function consultarCotacao() {
+    try {
+        const url = "https://api.bcb.gov.br/dados/serie/bcdata.sgs.1/dados/ultimos/1?formato=json";
+        const resposta = await fetch(url, { signal: AbortSignal.timeout(3000) });
+        if (!resposta.ok) return null;
+        const cotacao = (await resposta.json())?.[0];
+        const taxa = Number(cotacao?.valor);
+        if (!Number.isFinite(taxa) || taxa <= 0 || !/^\d{2}\/\d{2}\/\d{4}$/.test(cotacao?.data)) return null;
+        return { taxa, data: cotacao.data };
+    } catch {
+        return null;
+    }
+}
+
 function enviarRelatorio(res, dados) {
     const arquivo = path.join(__dirname, "../../../Python/relatorio_custos.py");
     const python = process.platform === "win32" ? "python" : "python3";
@@ -69,7 +83,10 @@ async function consultar(req, res, pdf = false) {
         }
         const idade = Date.now() - Date.parse(linha.capturado_em);
         const idadeInventario = Date.now() - Date.parse(linha.inventario_consultado_em);
-        const custos = await model.obterPainel(empresa, instanciaEc2);
+        const [custos, cotacao] = await Promise.all([
+            model.obterPainel(empresa, instanciaEc2),
+            !baixarPdf && req.query.cotacao === "1" ? consultarCotacao() : undefined
+        ]);
         const painel = {
             estado: "disponivel", atualizado_em: new Date().toISOString(),
             maquina: { id: instanciaEc2.fk_maquina, nome: linha.maquina },
@@ -85,7 +102,7 @@ async function consultar(req, res, pdf = false) {
             if (!custos.mes) return res.status(503).json({ erro: custos.mensagem });
             return enviarRelatorio(res, painel);
         }
-        return res.json(painel);
+        return res.json({ ...painel, cotacao });
     } catch (erro) {
         console.error("[Custos] Falha na leitura do banco:", erro.code || erro.message);
         return res.status(503).json({ erro: "Não foi possível carregar as capturas. Verifique a conexão e a tabela ec2_captura no banco usado pelo Node." });

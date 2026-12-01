@@ -14,12 +14,20 @@ let temporizador;
 let requisicao;
 let graficoBarras;
 let graficoPrevisao;
-const formatoMoeda = new Intl.NumberFormat('pt-BR', {
-    style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 6
-});
+let cotacao;
+let proximaConsultaCotacao = 0;
+const formatoDolar = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'USD', maximumFractionDigits: 6 });
+const formatoReal = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 6 });
 
 function moeda(valor) {
-    return formatoMoeda.format(Number(valor));
+    if (valor == null || !Number.isFinite(valor)) return '—';
+    return `~${(cotacao ? formatoReal : formatoDolar).format(valor)}`;
+}
+
+function converterValor(valor) {
+    if (valor == null) return null;
+    const convertido = Number(valor) * (cotacao?.taxa ?? 1);
+    return Number.isFinite(convertido) ? convertido : null;
 }
 function duracao(valor) {
     const segundos = Math.max(0, Number(valor) || 0);
@@ -37,7 +45,7 @@ function prepararGraficos() {
         scales: { x: { ticks: { maxTicksLimit: 8 } }, y: { beginAtZero: true, ticks: { callback: valor => moeda(valor) } } }
     };
     if (!graficoBarras) graficoBarras = new Chart(document.getElementById('graficoComponentes'), {
-        type: 'bar', data: { labels: ['Rede'], datasets: [{ label: 'Acumulado observado (USD)', data: [null],
+        type: 'bar', data: { labels: ['Rede'], datasets: [{ label: 'Acumulado observado', data: [null],
             backgroundColor: ['#3977d4', '#f2ad19', '#21836e'], borderRadius: 4, maxBarThickness: 54 }] },
         options: { ...opcoes, plugins: { ...opcoes.plugins, legend: { display: false } } }
     });
@@ -66,6 +74,9 @@ function limparCustos() {
 
 function renderizarCustos(custos) {
     limparCustos();
+    texto('cotacaoCustos', cotacao
+        ? `${formatoDolar.format(1)} = ${formatoReal.format(cotacao.taxa)} · PTAX de ${cotacao.data}`
+        : 'Cotação indisponível. Valores em USD.');
     const calculoIndisponivel = custos?.estado === 'indisponivel';
     if (!custos || (calculoIndisponivel && custos.total == null && !custos.diario?.length)) {
         texto('statusGraficoComponentes', 'Custos indisponíveis.');
@@ -75,13 +86,13 @@ function renderizarCustos(custos) {
     const custoRede = componentes.find(componente => componente.servico === 'Rede')?.valor;
     const servicos = custoRede == null ? 'EC2 + EBS' : 'EC2 + EBS + Rede';
     texto('mesCustos', `${custos.mes} · ${servicos} · mês UTC · estimativa parcial`);
-    texto('custoAcumulado', custos.total == null ? null : moeda(custos.total));
+    texto('custoAcumulado', moeda(converterValor(custos.total)));
     texto('tempoExecucao', custos.total == null ? null : duracao(custos.segundos_ec2));
     const statusCustos = custos.total == null ? 'Aguardando custos.' : 'Custos atualizados.';
     texto('statusGraficoComponentes', calculoIndisponivel ? 'Atualização falhou. Exibindo custos salvos.' : statusCustos);
     const previsao = custos.previsao;
     if (previsao?.estado === 'disponivel') {
-        texto('previsaoProximoMes', moeda(previsao.total));
+        texto('previsaoProximoMes', moeda(converterValor(previsao.total)));
         texto('mesPrevisto', `${previsao.mes} · mês completo previsto (UTC)`);
         texto('tendenciaCustos', previsao.tendencia);
         texto('comparacaoPrevisao', previsao.comparacao);
@@ -96,13 +107,13 @@ function renderizarCustos(custos) {
     }
     if (componentes.length) {
         graficoBarras.data.labels = componentes.map(componente => componente.servico);
-        graficoBarras.data.datasets[0].data = componentes.map(componente => componente.valor === null ? null : Number(componente.valor));
+        graficoBarras.data.datasets[0].data = componentes.map(componente => converterValor(componente.valor));
     }
     graficoBarras.update('none');
     const hojeUtc = new Date().toISOString().slice(0, 10);
     const diasEncerrados = (custos.diario || []).filter(diaRegistrado => diaRegistrado.dia < hojeUtc);
-    const historico = new Map(diasEncerrados.map(diaRegistrado => [diaRegistrado.dia, diaRegistrado.total === null ? null : Number(diaRegistrado.total)]));
-    const futuro = new Map((previsao?.serie || []).map(diaPrevisto => [diaPrevisto.dia, Number(diaPrevisto.valor)]));
+    const historico = new Map(diasEncerrados.map(diaRegistrado => [diaRegistrado.dia, converterValor(diaRegistrado.total)]));
+    const futuro = new Map((previsao?.serie || []).map(diaPrevisto => [diaPrevisto.dia, converterValor(diaPrevisto.valor)]));
     const datas = [...historico.keys(), ...futuro.keys()].sort();
     const labels = [];
     // Preenche as datas ausentes com null: lacunas não são desenhadas como custo zero.
@@ -187,18 +198,27 @@ async function atualizar() {
     requisicao = new AbortController();
     const limite = setTimeout(() => requisicao.abort(), 15000);
     try {
-        const resposta = await fetch('/custos/monitoramento', { signal: requisicao.signal });
+        const pedirCotacao = inicioConsulta >= proximaConsultaCotacao;
+        const url = pedirCotacao ? '/custos/monitoramento?cotacao=1' : '/custos/monitoramento';
+        const resposta = await fetch(url, { signal: requisicao.signal });
         const dados = await resposta.json();
         if (!resposta.ok) throw new Error(dados.erro || 'Falha ao consultar as capturas.');
         if (dados.estado === 'aguardando') {
             limpar();
             texto('statusInventario', dados.mensagem);
+            texto('statusGraficoComponentes', dados.mensagem);
             return;
+        }
+        if (pedirCotacao) {
+            cotacao = dados.cotacao ?? null;
+            proximaConsultaCotacao = Date.now() + (cotacao ? 3600000 : 60000);
         }
         renderizar(dados);
     } catch (erro) {
         limpar();
-        texto('statusInventario', erro.name === 'AbortError' ? 'A consulta ao banco demorou demais. Uma nova tentativa será feita.' : erro.message);
+        const mensagem = erro.name === 'AbortError' ? 'A consulta ao banco demorou demais. Uma nova tentativa será feita.' : erro.message;
+        texto('statusInventario', mensagem);
+        texto('statusGraficoComponentes', mensagem);
     } finally {
         clearTimeout(limite);
         emAndamento = false;
@@ -257,4 +277,7 @@ window.addEventListener('pagehide', pausarAoSairDaPagina);
 window.addEventListener('pageshow', retomarAoVoltarParaPagina);
 document.getElementById('btn_logout').addEventListener('click', sair);
 document.getElementById('baixarRelatorio').addEventListener('click', baixarRelatorio);
+document.getElementById('abrirDetalhesInstancia').addEventListener('click', () => {
+    document.getElementById('detalhesInstancia').showModal();
+});
 atualizar();
