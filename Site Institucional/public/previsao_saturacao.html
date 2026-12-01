@@ -38,11 +38,11 @@
             <a href="./alertas.html">Alertas</a>
             <a href="./máquinas.html" id="tela_maquinas">Máquinas</a>
             <a href="./cadastro_usuarios.html" id="tela_usuarios">Usuários</a>
-            <a href="https://sptech-team-nk7ofb6h.atlassian.net/servicedesk/customer/portal/1">Chamado</a>
         </div>
         <div class="menu_lateral_rodape">
             <span class="menu_grupo">
-                <a href="./index.html">Sair</a>
+                <a class="menu_suporte" href="https://sptech-team-nk7ofb6h.atlassian.net/servicedesk/customer/portal/1" target="_blank" rel="noopener">Suporte</a>
+                <a class="menu_sair" href="./index.html">Sair</a>
             </span>
         </div>
     </aside>
@@ -54,16 +54,18 @@
                 <h1>Previsão de saturação do disco</h1>
                 <p id="atualizado">Regressão linear sobre a média diária de uso</p>
             </div>
-            <div class="maq_filtros" id="periodos" role="group" aria-label="Período analisado">
-                <button type="button" class="maq_filtro" data-dias="7" aria-pressed="false">7 dias</button>
-                <button type="button" class="maq_filtro" data-dias="15" aria-pressed="false">15 dias</button>
-                <button type="button" class="maq_filtro" data-dias="30" aria-pressed="true">30 dias</button>
-                <button type="button" class="maq_filtro" data-dias="60" aria-pressed="false">60 dias</button>
-                <button type="button" class="maq_filtro" data-dias="90" aria-pressed="false">90 dias</button>
+            <div class="maq_topo_acoes sat_topo_acoes">
+                <div class="maq_filtros" id="periodos" role="group" aria-label="Período analisado">
+                    <button type="button" class="maq_filtro" data-dias="7" aria-pressed="false">7 dias</button>
+                    <button type="button" class="maq_filtro" data-dias="15" aria-pressed="false">15 dias</button>
+                    <button type="button" class="maq_filtro" data-dias="30" aria-pressed="true">30 dias</button>
+                    <button type="button" class="maq_filtro" data-dias="60" aria-pressed="false">60 dias</button>
+                    <button type="button" class="maq_filtro" data-dias="90" aria-pressed="false">90 dias</button>
+                </div>
+                <button type="button" class="maq_filtro sat_btn_relatorio" id="btnRelatorioDisco"
+                    title="Gera o PDF do período selecionado e envia no Slack">Enviar relatório no Slack</button>
             </div>
         </header>
-
-        <nav class="sat_servidores" id="servidores" aria-label="Escolha o servidor"></nav>
 
         <p class="sat_mensagem" id="mensagem" role="status"></p>
 
@@ -129,24 +131,28 @@
                 </div>
             </div>
         </section>
+        
+        <div class="sat_linha_grafico">
+            <nav class="sat_servidores" id="servidores" aria-label="Escolha o servidor"></nav>
 
-        <article class="det_cartao">
-            <div class="det_grafico_topo">
-                <div>
-                    <h2>Regressão linear — uso de disco</h2>
-                    <p class="det_cartao_sub" id="graficoSub">Selecione um servidor</p>
+            <article class="det_cartao">
+                <div class="det_grafico_topo">
+                    <div>
+                        <h2>Regressão linear — uso de disco</h2>
+                        <p class="det_cartao_sub" id="graficoSub">Selecione um servidor</p>
+                    </div>
+                    <div class="det_legenda">
+                        <span><i style="background:#2b65ca"></i>Uso real (média diária)</span>
+                        <span><i class="sat_leg_tracejada" style="--cor:#0f1f3d"></i>Regressão linear</span>
+                        <span><i style="background:#ef4444"></i>Limite 100%</span>
+                        <span><i class="sat_leg_pontilhada" style="--cor:#f59e0b"></i>Alerta 80%</span>
+                    </div>
                 </div>
-                <div class="det_legenda">
-                    <span><i style="background:#2b65ca"></i>Uso real (média diária)</span>
-                    <span><i class="sat_leg_tracejada" style="--cor:#0f1f3d"></i>Regressão linear</span>
-                    <span><i style="background:#ef4444"></i>Limite 100%</span>
-                    <span><i class="sat_leg_pontilhada" style="--cor:#f59e0b"></i>Alerta 80%</span>
-                </div>
-            </div>
-            <div class="sat_grafico"><canvas id="graficoRegressao"></canvas></div>
-            <p class="sat_vazio" id="graficoVazio" hidden>Este servidor ainda não tem leituras suficientes (mínimo de 5
-                dias) para traçar a tendência.</p>
-        </article>
+                <div class="sat_grafico"><canvas id="graficoRegressao"></canvas></div>
+                <p class="sat_vazio" id="graficoVazio" hidden>Este servidor ainda não tem leituras suficientes (mínimo de 5
+                    dias) para traçar a tendência.</p>
+            </article>
+        </div>
 
         <section class="ranking_monitoramento">
             <div class="titulo_ranking">

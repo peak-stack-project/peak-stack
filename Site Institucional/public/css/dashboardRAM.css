@@ -1,60 +1,22 @@
-/* ---------- Banner Relatório Noturno ---------- */
-.banner_relatorio {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 10px 16px;
-    border-radius: 9px;
-    border-left: 3px solid var(--cor-primaria);
-    background: var(--cor-primaria-clara);
-    font-size: 12px;
-    color: var(--cor-texto);
-    flex-shrink: 0;
-}
-
-.banner_relatorio_texto {
-    display: flex;
-    flex-direction: column;
-    gap: 1px;
-    min-width: 0;
-}
-
-.banner_relatorio_titulo {
-    font-size: 12px;
-    font-weight: 700;
-    color: #0f1f3d;
-}
-
-.banner_relatorio_sub {
-    font-size: 10px;
-    color: var(--cor-texto-suave);
-}
-
-.banner_relatorio_btn {
+/* ---------- Botão do relatório noturno ---------- */
+.ram_btn_relatorio {
     background: var(--cor-primaria);
     color: #fff;
     border-color: transparent;
     flex-shrink: 0;
     white-space: nowrap;
+    padding: 8px 15px;
+    font-size: 11px;
 }
 
-.banner_relatorio_btn:hover {
+.ram_btn_relatorio:hover {
     background: var(--cor-primaria-escura);
     border-color: transparent;
 }
 
-.banner_relatorio_confirmacao {
-    display: none;
-    align-items: center;
-    gap: 6px;
-    font-size: 11px;
-    font-weight: 600;
-    color: var(--maq-verde);
-    flex-shrink: 0;
-    padding: 10px 16px;
-    border-radius: 9px;
-    background: var(--maq-verde-fundo);
+.ram_btn_relatorio:disabled {
+    cursor: wait;
+    opacity: 0.7;
 }
 
 /* ---------- Layout Principal ---------- */
@@ -70,14 +32,34 @@
 }
 
 .ram_topo_servidores {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
     flex-shrink: 0;
     padding: 10px 18px;
     gap: 12px;
-    flex-wrap: wrap;
+}
+
+.ram_topo_linha {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    width: 100%;
 }
 
 .ram_topo_titulo {
     min-width: 0;
+}
+
+.ram_marca_cabecalho {
+    display: block;
+    margin-bottom: 2px;
+    color: var(--cor-primaria);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
 }
 
 .ram_topo_titulo h1 {
@@ -91,6 +73,14 @@
 
 .ram_topo_servidores .maq_filtros {
     flex-wrap: wrap;
+    width: 100%;
+}
+
+@media (max-width: 600px) {
+    .ram_topo_linha {
+        align-items: flex-start;
+        flex-wrap: wrap;
+    }
 }
 
 .maq_filtro.srv_normal {
@@ -181,7 +171,7 @@
 
 /* ---------- Gráfico Principal ---------- */
 .ram_card_principal {
-    flex: 1.05 1 0;
+    flex: 0.95 1 0;
     min-width: 0;
     min-height: 0;
     padding: 12px 16px;
@@ -233,7 +223,7 @@
 
 /* ---------- Gráficos Inferiores ---------- */
 .ram_grade_inferior {
-    flex: 1 1 0;
+    flex: 1.05 1 0;
     min-width: 0;
     min-height: 0;
     gap: 10px;

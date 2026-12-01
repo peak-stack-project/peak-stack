@@ -9,4 +9,5 @@
 !Site Institucional/src/**
 !Python/
 !Python/relatorio_custos.py
+!Python/relatorio_ram.py
 **/.env*

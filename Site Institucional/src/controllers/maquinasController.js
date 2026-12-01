@@ -104,7 +104,7 @@ function cadastrarComponente(req, res) {
     var idMaquina = req.body.idMaquinaServer;
    
         // Passe os valores como parâmetro e vá para o arquivo usuarioModel.js
-        adicionarComponenteSeNaoTiver(idMaquina, componente, status)
+        adicionarComponenteOuGrupo(idMaquina, componente, status)
             .then(
                 function (resultado) {
                     res.json(resultado);
@@ -162,14 +162,21 @@ function listar(req, res) {
 
 var STATUS_VALIDOS = ["Ativo", "Não Ativo", "Pendente"];
 
-// Só cadastra o componente se a máquina ainda não tiver ele (senão a captura mediria duplicado).
-// Se já tiver, devolve { affectedRows: 0 } sem inserir nada.
-function adicionarComponenteSeNaoTiver(idMaquina, componente, status) {
-    return maquinasModel.listarComponentesMaquina(idMaquina).then(function (atuais) {
-        var jaTem = atuais.some(function (c) { return String(c.idComponente) == String(componente); });
-        if (jaTem) return { affectedRows: 0 };
-        return maquinasModel.cadastrarComponente(componente, idMaquina, status);
-    });
+// Aceita tanto id numérico legado quanto chave semântica ('cpu_pct', 'rede_ms', 'seguranca_rede')
+function adicionarComponenteOuGrupo(idMaquina, componente, status) {
+    var valor = String(componente || "").trim();
+    if (!valor) return Promise.resolve({ affectedRows: 0 });
+    if (valor === "seguranca_rede") {
+        return maquinasModel.salvarSegurancaRede(idMaquina, status);
+    }
+    if (/^\d+$/.test(valor)) {
+        return maquinasModel.listarComponentesMaquina(idMaquina).then(function (atuais) {
+            var jaTem = atuais.some(function (c) { return String(c.idComponente) == valor; });
+            if (jaTem) return { affectedRows: 0 };
+            return maquinasModel.cadastrarComponente(Number(valor), idMaquina, status);
+        });
+    }
+    return maquinasModel.cadastrarComponentePorChave(idMaquina, valor, status);
 }
 
 // GET /maquinas/detalhe/:idMaquina -> dados da máquina + componentes dela
@@ -192,27 +199,40 @@ function detalheMaquina(req, res) {
 }
 
 // PUT /maquinas/atualizarCompleta/:idMaquina
-// body: { nome, mac, fk_so, componentes: [{ idConfigMaq, status }] }
+// body: { nome, mac, fk_so, componentes: [{ idConfigMaq, status }], segurancaRedeStatus?, novoComponente? }
 function atualizarMaquinaCompleta(req, res) {
     var idMaquina = Number(req.params.idMaquina);
     var nome = req.body.nome;
     var mac = req.body.mac;
     var fk_so = req.body.fk_so;
     var componentes = req.body.componentes || [];
+    var segurancaRedeStatus = req.body.segurancaRedeStatus;
     var novoComponente = req.body.novoComponente;   // opcional: componente escolhido em "Adicionar componente"
 
     if (!idMaquina) return res.status(400).send("Id da máquina inválido!");
     if (!nome || !mac || !fk_so) return res.status(400).send("Preencha nome, MAC e sistema operacional!");
     var invalido = componentes.some(function (c) { return !Number(c.idConfigMaq) || STATUS_VALIDOS.indexOf(c.status) == -1; });
     if (invalido) return res.status(400).send("Status de componente inválido!");
+    if (segurancaRedeStatus && STATUS_VALIDOS.indexOf(segurancaRedeStatus) == -1) {
+        return res.status(400).send("Status de segurança de rede inválido!");
+    }
+
+    // Agrupa updates por status para executar em lote (evita abrir várias conexões)
+    var porStatus = {};
+    componentes.forEach(function (c) {
+        (porStatus[c.status] = porStatus[c.status] || []).push(Number(c.idConfigMaq));
+    });
 
     maquinasModel.atualizarDadosMaquina(idMaquina, nome, mac, fk_so)
         .then(function () {
-            if (novoComponente) return adicionarComponenteSeNaoTiver(idMaquina, Number(novoComponente), "Ativo");
+            if (novoComponente) return adicionarComponenteOuGrupo(idMaquina, novoComponente, "Ativo");
         })
         .then(function () {
-            return Promise.all(componentes.map(function (c) {
-                return maquinasModel.atualizarStatusComponente(idMaquina, Number(c.idConfigMaq), c.status);
+            if (segurancaRedeStatus) return maquinasModel.atualizarStatusSegurancaRede(idMaquina, segurancaRedeStatus);
+        })
+        .then(function () {
+            return Promise.all(Object.keys(porStatus).map(function (st) {
+                return maquinasModel.atualizarStatusEmLote(idMaquina, porStatus[st], st);
             }));
         })
         .then(function () { res.json({ ok: true }); })
