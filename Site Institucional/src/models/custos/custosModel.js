@@ -206,12 +206,19 @@ function prever(diarios, incluirRede, agora = new Date()) {
     const somaErro = pontos.reduce((soma, ponto) => soma + (ponto.custoDiario - (intercepto + inclinacao * ponto.diasDesdeInicio)) ** 2, 0);
     const inicio = Date.UTC(agora.getUTCFullYear(), agora.getUTCMonth() + 1, 1);
     const fim = Date.UTC(agora.getUTCFullYear(), agora.getUTCMonth() + 2, 1);
+    const amanha = Date.parse(hoje) + DIA;
+    const serieAntesDoMes = [];
     const serie = [];
     let total = new Decimal(0);
-    for (let instante = inicio; instante < fim; instante += DIA) {
+    for (let instante = amanha; instante < fim; instante += DIA) {
         const valor = new Decimal(estimar(instante));
+        const ponto = { dia: new Date(instante).toISOString().slice(0, 10), valor: valor.toFixed(12) };
+        if (instante < inicio) {
+            serieAntesDoMes.push(ponto);
+            continue;
+        }
         total = total.plus(valor);
-        serie.push({ dia: new Date(instante).toISOString().slice(0, 10), valor: valor.toFixed(12) });
+        serie.push(ponto);
     }
     const inicioRef = new Date(Date.UTC(agora.getUTCFullYear(), agora.getUTCMonth() - 1, 1)).toISOString().slice(0, 10);
     const fimRef = new Date(Date.UTC(agora.getUTCFullYear(), agora.getUTCMonth(), 1)).toISOString().slice(0, 10);
@@ -224,7 +231,7 @@ function prever(diarios, incluirRede, agora = new Date()) {
     const direcao = valor => Math.abs(valor) < 1 ? "Estável" : valor > 0 ? "Aumento" : "Queda";
     return {
         estado: "disponivel", mes: new Date(inicio).toISOString().slice(0, 7),
-        total: total.toFixed(12), serie, dias_validos: completos.length,
+        total: total.toFixed(12), serie, serie_antes_do_mes: serieAntesDoMes, dias_validos: completos.length,
         inclinacao_diaria: inclinacao, r2: somaTotal < 1e-20 ? 1 : Math.max(0, 1 - somaErro / somaTotal),
         tendencia: direcao(variacao ?? variacaoDiaria),
         comparacao: variacao === null

@@ -117,7 +117,8 @@ function renderizarCustos(custos) {
     const hojeUtc = new Date().toISOString().slice(0, 10);
     const diasEncerrados = (custos.diario || []).filter(diaRegistrado => diaRegistrado.dia < hojeUtc);
     const historico = new Map(diasEncerrados.map(diaRegistrado => [diaRegistrado.dia, converterValor(diaRegistrado.total)]));
-    const futuro = new Map((previsao?.serie || []).map(diaPrevisto => [diaPrevisto.dia, converterValor(diaPrevisto.valor)]));
+    const projecao = [...(previsao?.serie_antes_do_mes || []), ...(previsao?.serie || [])];
+    const futuro = new Map(projecao.map(diaPrevisto => [diaPrevisto.dia, converterValor(diaPrevisto.valor)]));
     const datas = [...historico.keys(), ...futuro.keys()].sort();
     const labels = [];
     // Preenche as datas ausentes com null: lacunas não são desenhadas como custo zero.
