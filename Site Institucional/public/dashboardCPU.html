@@ -145,9 +145,9 @@
                     <ul class="lista_ranking" id="listaRankingCPU"></ul>
                 </div>
 
-                <div class="grafico_monitoramento">
+                <div class="grafico_monitoramento card_ranking">
                     <h2>Períodos com maior risco previsto</h2>
-                    <canvas id="graficoRiscoCPU"></canvas>
+                    <ul class="lista_ranking lista_risco" id="listaRiscoCPU"></ul>
                 </div>
 
             </section>
@@ -179,6 +179,49 @@
         const ini = String(h).padStart(2, '0');
         const fim = String((h + 1) % 24).padStart(2, '0');
         return `${ini}h00 - ${fim}h00`;
+    }
+
+    async function carregarRiscoPrevisto() {
+        const lista = document.getElementById('listaRiscoCPU');
+
+        function mostrarVazio(texto) {
+            lista.innerHTML = `<li class="ranking_vazio">${texto}</li>`;
+        }
+
+        if (!idMaquina) {
+            return mostrarVazio('Selecione um servidor');
+        }
+
+        try {
+            const resposta = await fetch(`/cpu/previsao/${fkEmpresa}/${idMaquina}`);
+            if (!resposta.ok) throw new Error('Erro ' + resposta.status);
+            const linhas = await resposta.json();
+
+            if (linhas.length < 24) {
+                return mostrarVazio('Dados insuficientes nos últimos 30 dias');
+            }
+            const ranking = calcularPeriodosPrevistos(linhas)
+                .filter(p => p.maximo >= LIMITE_RISCO)
+                .sort((a, b) => (b.maximo - a.maximo) || (b.previsto - a.previsto));
+
+            if (ranking.length === 0) {
+                return mostrarVazio(`Nenhuma hora pode chegar a ${LIMITE_RISCO}% nas próximas ${HORAS_PREVISAO} horas`);
+            }
+
+            lista.innerHTML = ranking.map((p, i) => {
+                const faixa = `${rotuloHora(p.inicio).replace('h', 'h00')} - ${rotuloHora(p.fim).replace('h', 'h00')}`;
+                return `
+                <li title="CPU prevista: ${Math.round(p.previsto)}%">
+                    <span>${i + 1}º</span>
+                    <span>-</span>
+                    <span>Horário: ${faixa}${p.amanha ? ' (amanhã)' : ''}</span>
+                    <span>Nível de CPU esperado: ${Math.round(p.minimo)}% - ${Math.round(p.maximo)}%</span>
+                </li>`;
+            }).join('');
+        } catch (erro) {
+            console.error('Falha ao carregar ranking de risco:', erro);
+            mostrarVazio('Erro ao carregar o ranking de risco');
+        }
     }
 
     function calcularPeriodosPrevistos(linhas) {
@@ -678,6 +721,7 @@
         carregarKpiEstabilidade();
         carregarRankingCpuElevada();
         carregarPrevisaoCPU();
-        carregarKpisPrevisao();    
+        carregarKpisPrevisao();
+        carregarRiscoPrevisto();
     }
 </script>
