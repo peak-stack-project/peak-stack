@@ -119,7 +119,7 @@ function buscarRankingCpuElevada(fkEmpresa, idMaquina) {
           AND l.dt_hr_leitura >= NOW() - INTERVAL 30 DAY
         GROUP BY HOUR(l.dt_hr_leitura)
         ORDER BY qtd_elevadas DESC, hora ASC
-        LIMIT 5;
+        LIMIT 6;
     `;
 
     console.log("Executando a instrução SQL: \n" + instrucao);
