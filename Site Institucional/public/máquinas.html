@@ -184,7 +184,16 @@
                 <label for="componente_input">Componentes monitoradas</label>
                 <div class="campo_edicao">
                     <select id="componente_input">
-                        <option value="">Carregando componentes...</option>
+                        <option value="cpu_pct">CPU (%)</option>
+                        <option value="cpu_mh">CPU (MH)</option>
+                        <option value="ram_pct">RAM (%)</option>
+                        <option value="ram_gb">RAM (GB)</option>
+                        <option value="disco_pct">DISCO (%)</option>
+                        <option value="rede_mb_down">REDE (MB)</option>
+                        <option value="rede_mb_up">REDE (MB - total)</option>
+                        <option value="rede_mbps">REDE (Mbps)</option>
+                        <option value="rede_ms">REDE (ms - latência)</option>
+                        <option value="seguranca_rede">SEGURANÇA DE REDE</option>
                     </select>
                 </div>
 
@@ -368,114 +377,37 @@
     const modalMaquina = document.getElementById("modalEdicaoMaquina");
 
     let idMaquina;
-    let componentesMaquina = [];   // componentes como estão no banco
-    let statusEditado = {};        // idConfigMaq -> status escolhido no modal (ainda não salvo)
+    let componentesMaquina = [];         // componentes como estão no banco
+    let statusEditado = {};              // idConfigMaq -> status escolhido no modal (ainda não salvo)
+    let statusSegurancaEditado = null;   // "Ativo" | "Não Ativo" quando o grupo Segurança de Rede é alterado
 
-    // ----- catálogo de componentes (vem do banco, sem ids fixos no HTML) -----
-    const OPCAO_TODA_REDE = "__toda_rede__";
-    let catalogoComponentes = [];   // [{ idComponente, nomeComponente, tipo, unidade_medida, biblioteca, codigo }]
-    let catalogoPorId = {};
-
-    function escHtml(texto) {
-        return String(texto == null ? "" : texto).replace(/[&<>"']/g, function (ch) {
-            return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
-        });
-    }
-
-    function ehComponenteDeRede(c) {
-        return c.biblioteca === "interno" || c.unidade_medida === "ms";
-    }
-
-    // Rótulo curto do tipo de métrica (ex.: "CPU (%)", "REDE (ms - latência)", "REDE · Conexões ativas")
-    function rotuloComponente(c) {
+    function chaveDoComponente(c) {
         let codigo = String(c.codigo || "");
-        if (c.biblioteca === "interno") return "REDE · " + c.nomeComponente;
-        if (c.unidade_medida === "ms") return "REDE (ms - latência)";
-        if (codigo.indexOf("delta") === 0) return "REDE (Mbps)";
-        if (codigo.indexOf("bytes_sent") !== -1) return "REDE (MB - upload total)";
-        if (codigo.indexOf("bytes_recv") !== -1) return "REDE (MB - download total)";
-        return `${String(c.tipo || "").toUpperCase()} (${c.unidade_medida})`;
+        let tipo = String(c.tipo || "").toUpperCase();
+        let un = String(c.unidade_medida || "");
+        if (c.biblioteca === "interno") return "seguranca_rede";
+        if (un === "ms") return "rede_ms";
+        if (tipo === "CPU" && un === "%") return "cpu_pct";
+        if (tipo === "CPU" && un === "MH") return "cpu_mh";
+        if (tipo === "RAM" && un === "%") return "ram_pct";
+        if (tipo === "RAM" && un === "GB") return "ram_gb";
+        if (tipo === "DISCO" && un === "%") return "disco_pct";
+        if (codigo.indexOf("delta") === 0) return "rede_mbps";
+        if (codigo.indexOf("bytes_sent") !== -1) return "rede_mb_up";
+        if (codigo.indexOf("bytes_recv") !== -1) return "rede_mb_down";
+        return "";
     }
 
-    // Texto da opção: tipo + hardware, para diferenciar componentes iguais de máquinas diferentes
-    function textoOpcao(c) {
-        return c.biblioteca === "interno" ? rotuloComponente(c) : `${rotuloComponente(c)} — ${c.nomeComponente}`;
-    }
-
-    // Monta as <option> agrupadas; "ignorar" = ids que a máquina já tem
-    function montarOpcoes(ignorar, incluirAtalhoRede) {
-        let grupos = { "Hardware": "", "Rede": "", "Segurança de rede": "" };
-        let disponiveisRede = 0;
-        catalogoComponentes.forEach(function (c) {
-            if (ignorar.indexOf(String(c.idComponente)) !== -1) return;
-            let grupo = c.biblioteca === "interno" ? "Segurança de rede" : (c.tipo === "Rede" ? "Rede" : "Hardware");
-            grupos[grupo] += `<option value="${c.idComponente}">${escHtml(textoOpcao(c))}</option>`;
-            if (ehComponenteDeRede(c)) disponiveisRede++;
-        });
-
-        let html = "";
-        if (incluirAtalhoRede && disponiveisRede > 1) {
-            html += `<option value="${OPCAO_TODA_REDE}">➕ Todos os componentes de rede (${disponiveisRede})</option>`;
-        }
-        Object.keys(grupos).forEach(function (nome) {
-            if (grupos[nome]) html += `<optgroup label="${nome}">${grupos[nome]}</optgroup>`;
-        });
-        return html;
-    }
-
-    function carregarCatalogoComponentes() {
-        return fetch("/maquinas/componentes")
-            .then(function (resposta) {
-                if (!resposta.ok) throw new Error("HTTP " + resposta.status);
-                return resposta.json();
-            })
-            .then(function (lista) {
-                catalogoComponentes = lista;
-                catalogoPorId = {};
-                lista.forEach(function (c) { catalogoPorId[c.idComponente] = c; });
-                componente_input.innerHTML = lista.length
-                    ? montarOpcoes([], true)
-                    : '<option value="">Nenhum componente cadastrado no banco</option>';
-            })
-            .catch(function (erro) {
-                console.error("Erro ao carregar catálogo de componentes:", erro);
-                componente_input.innerHTML = '<option value="">Erro ao carregar componentes</option>';
-            });
-    }
-
-    carregarCatalogoComponentes();
-
-    // Ids de todos os componentes de rede (latência + segurança) que a máquina ainda não tem
-    function componentesDeRedeFaltando(jaTem) {
-        return catalogoComponentes
-            .filter(function (c) { return ehComponenteDeRede(c) && jaTem.indexOf(String(c.idComponente)) === -1; })
-            .map(function (c) { return c.idComponente; });
-    }
-
-    // Cadastra vários componentes em sequência na máquina
-    function cadastrarVariosComponentes(idMaq, ids, status) {
-        return ids.reduce(function (promessa, idComp) {
-            return promessa.then(function () {
-                return fetch("/maquinas/cadastrarComponente", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ commponenteServer: idComp, statusServer: status, idMaquinaServer: idMaq })
-                }).then(function (resposta) {
-                    if (!resposta.ok) throw new Error("HTTP " + resposta.status);
-                });
-            });
-        }, Promise.resolve());
-    }
-
-    // Nome do tipo de cada componente da máquina
     function nomeDoComponente(c) {
-        let doCatalogo = catalogoPorId[c.idComponente];
-        return doCatalogo ? rotuloComponente(doCatalogo) : `${c.tipo} (${c.unidade_medida})`;
+        let chave = chaveDoComponente(c);
+        let opcao = chave ? componente_input.querySelector(`option[value="${chave}"]`) : null;
+        return opcao ? opcao.textContent : `${c.tipo} (${c.unidade_medida})`;
     }
 
     function editarMaquina(id) {
         idMaquina = id;
         statusEditado = {};
+        statusSegurancaEditado = null;
 
         carregarDetalheMaquina(true)
             .then(function () { modalMaquina.style.display = "flex"; })
@@ -505,8 +437,11 @@
     }
 
     function renderizarComponentes() {
+        let normais = componentesMaquina.filter(function (c) { return c.biblioteca !== "interno"; });
+        let internos = componentesMaquina.filter(function (c) { return c.biblioteca === "interno"; });
+
         let html = "";
-        componentesMaquina.forEach(function (c) {
+        normais.forEach(function (c) {
             let status = statusAtual(c);
             html += `
                 <div class="componente_item">
@@ -522,13 +457,39 @@
                     </label>
                 </div>`;
         });
+
+        // Agrupa todos os componentes de Segurança de Rede em 1 único controle
+        if (internos.length > 0) {
+            let algumAtivoBanco = internos.some(function (c) { return c.status === "Ativo"; });
+            let statusSeg = statusSegurancaEditado || (algumAtivoBanco ? "Ativo" : "Não Ativo");
+            html += `
+                <div class="componente_item">
+                    <div>
+                        <strong>SEGURANÇA DE REDE</strong>
+                        <small>Conexões, portas, tráfego e pacotes (${internos.length} métricas)</small>
+                    </div>
+                    <label class="chave_status">
+                        <span id="textoStatusSegurancaRede">${statusSeg}</span>
+                        <input type="checkbox" ${statusSeg == "Ativo" ? "checked" : ""}
+                            onchange="mudarStatusSegurancaRede(this.checked)">
+                        <i></i>
+                    </label>
+                </div>`;
+        }
+
         edicaoListaComponentes.innerHTML = html ||
             '<div class="componente_vazio">Essa máquina ainda não tem componentes. Adicione abaixo.</div>';
 
         // no "Adicionar" só aparecem os componentes que a máquina ainda não tem
-        let jaTem = componentesMaquina.map(function (c) { return String(c.idComponente); });
-        let opcoes = montarOpcoes(jaTem, true);
-        let temDisponivel = opcoes !== "";
+        let chavesJaTem = componentesMaquina.map(chaveDoComponente).filter(Boolean);
+        let opcoes = "";
+        let temDisponivel = false;
+        Array.from(componente_input.options).forEach(function (o) {
+            if (chavesJaTem.indexOf(o.value) === -1) {
+                opcoes += `<option value="${o.value}">${o.textContent}</option>`;
+                temDisponivel = true;
+            }
+        });
         edicaoNovoComponente.innerHTML = temDisponivel
             ? '<option value="">Selecione um componente...</option>' + opcoes
             : '<option value="">Todos os componentes já foram adicionados</option>';
@@ -542,18 +503,32 @@
         document.getElementById("textoStatus" + idConfig).textContent = status;
     }
 
-    // Adiciona o componente na hora (já Ativo), reaproveitando a rota do cadastro
+    function mudarStatusSegurancaRede(ativo) {
+        let status = ativo ? "Ativo" : "Não Ativo";
+        statusSegurancaEditado = status;
+        document.getElementById("textoStatusSegurancaRede").textContent = status;
+    }
+
+    // Adiciona o componente (ou todo o pacote de Segurança de Rede) em 1 única requisição
     function adicionarComponente() {
         let componente = edicaoNovoComponente.value;
         if (!componente) { alert("Selecione um componente para adicionar."); return; }
 
-        let ids = componente === OPCAO_TODA_REDE
-            ? componentesDeRedeFaltando(componentesMaquina.map(function (c) { return String(c.idComponente); }))
-            : [componente];
-
         botaoAdicionarComponente.disabled = true;
-        cadastrarVariosComponentes(idMaquina, ids, "Ativo")
-            .then(function () { return carregarDetalheMaquina(false); })
+        fetch("/maquinas/cadastrarComponente", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                commponenteServer: componente,
+                statusServer: "Ativo",
+                idMaquinaServer: idMaquina
+            })
+        })
+            .then(function (resposta) {
+                if (!resposta.ok) throw new Error("HTTP " + resposta.status);
+                if (componente === "seguranca_rede") statusSegurancaEditado = null;
+                return carregarDetalheMaquina(false);
+            })
             .then(function () { listarMaquinas(); })
             .catch(function (erro) {
                 console.error("Erro ao adicionar componente:", erro);
@@ -580,9 +555,13 @@
             let mac = edicaoMacMaquina.value;
             let so = edicaoSoMaquina.value;
 
-            // manda só os componentes que tiveram o status alterado
+            // manda só os componentes normais que tiveram o status alterado
             let componentes = componentesMaquina
-                .filter(function (c) { return statusEditado[c.idConfigMaq] && statusEditado[c.idConfigMaq] != c.status; })
+                .filter(function (c) {
+                    return c.biblioteca !== "interno" &&
+                           statusEditado[c.idConfigMaq] &&
+                           statusEditado[c.idConfigMaq] != c.status;
+                })
                 .map(function (c) { return { idConfigMaq: c.idConfigMaq, status: statusEditado[c.idConfigMaq] }; });
 
             if (nome.length < 3) {
@@ -595,17 +574,7 @@
                 return;
             }
 
-            // atalho "Todos os componentes de rede": cadastra antes e não manda no novoComponente
-            let novoComponente = edicaoNovoComponente.value;
-            let antesDeSalvar = Promise.resolve();
-            if (novoComponente === OPCAO_TODA_REDE) {
-                let jaTem = componentesMaquina.map(function (c) { return String(c.idComponente); });
-                antesDeSalvar = cadastrarVariosComponentes(idMaquina, componentesDeRedeFaltando(jaTem), "Ativo");
-                novoComponente = "";
-            }
-
-            antesDeSalvar.then(function () {
-              return fetch(`/maquinas/atualizarCompleta/${idMaquina}`, {
+            fetch(`/maquinas/atualizarCompleta/${idMaquina}`, {
                 method: "PUT",
                 headers: {
                     "Content-Type": "application/json"
@@ -615,10 +584,10 @@
                     mac: mac,
                     fk_so: so,
                     componentes: componentes,
+                    segurancaRedeStatus: statusSegurancaEditado,
                     // se escolheu um componente e não clicou em "Adicionar", adiciona ao salvar
-                    novoComponente: novoComponente
+                    novoComponente: edicaoNovoComponente.value
                 })
-              });
             })
                 .then(function (resposta) {
 
@@ -640,40 +609,34 @@
         });
 
     function cadastrarComponente() {
-        console.log("chamei a funcao cadastrar");
         let booleano = true;
         var componenteVar = componente_input.value;
         var statusVar = status_input.value;
         var idMaquinaVar = sessionStorage.getItem("ID_MAQUINA");
-        console.log(componenteVar)
-        console.log(statusVar)
-        console.log(idMaquinaVar)
 
-        // aguardar();
-
-        if (
-            componenteVar == "" ||
-            statusVar == ""
-        ) {
+        if (componenteVar == "" || statusVar == "") {
             booleano = false;
         }
 
-        console.log(componenteVar)
-        console.log(statusVar)
-        console.log(idMaquinaVar)
-        console.log(booleano)
-
         if (booleano == true) {
-            let ids = componenteVar === OPCAO_TODA_REDE
-                ? componentesDeRedeFaltando([])
-                : [componenteVar];
-
-            cadastrarVariosComponentes(idMaquinaVar, ids, statusVar)
-                .then(function () {
-                    alert(ids.length > 1 ? `${ids.length} componentes cadastrados com sucesso!` : "Componente cadastrado com sucesso!");
-                    container_cadastro.style.display = 'none';
-                    container_cadastro2.style.display = 'flex';
-                    listarMaquinas();
+            fetch("/maquinas/cadastrarComponente", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    commponenteServer: componenteVar,
+                    statusServer: statusVar,
+                    idMaquinaServer: idMaquinaVar
+                })
+            })
+                .then(function (resposta) {
+                    if (resposta.ok) {
+                        alert("Componente cadastrado com sucesso!");
+                        container_cadastro.style.display = 'none';
+                        container_cadastro2.style.display = 'flex';
+                        listarMaquinas();
+                    } else {
+                        alert("Erro ao cadastrar componente.");
+                    }
                 })
                 .catch(function (erro) {
                     console.error("Erro ao cadastrar componente:", erro);

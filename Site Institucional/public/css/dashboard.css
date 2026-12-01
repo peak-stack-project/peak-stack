@@ -647,8 +647,11 @@ h1 {
 
 .card_status,
 .card_horarios {
+    display: flex;
+    flex-direction: column;
     height: 190px;
     padding: 16px;
+    align-items: center;
     background-color: white;
     border-radius: 12px;
     box-sizing: border-box;
@@ -1473,3 +1476,4 @@ h1 {
     padding: 7px 12px;
     font-size: 13px;
 }
+

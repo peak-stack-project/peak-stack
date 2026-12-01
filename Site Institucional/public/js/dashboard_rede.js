@@ -18,16 +18,16 @@ var grafConexoes = new Chart(ctxConexoes, {
         labels: [],
         datasets: [
             {
-                label: "Conexões ativas", data: [], borderColor: "#3b82f6", backgroundColor: gradiente,
-                fill: true, tension: 0.4, borderWidth: 2, pointRadius: 0, pointBackgroundColor: "#ef4444",
+                label: "Conexões ativas", data: [], borderColor: "#16cf23",
+                tension: 0.4, borderWidth: 2, pointRadius: 0,
                 spanGaps: true, yAxisID: "y"
             },
             {
-                label: "Novas conexões por minuto", data: [], borderColor: "#f43f5e",
+                label: "Novas conexões por minuto", data: [], borderColor: "#003dd7",
                 fill: false, tension: 0.4, borderWidth: 2, pointRadius: 0, spanGaps: true, yAxisID: "y1"
             },
             {
-                label: "Limite de anomalia", data: [], borderColor: "#f59e0b",
+                label: "Limite de anomalia", data: [], borderColor: "#c80000",
                 fill: false, tension: 0, borderWidth: 2, borderDash: [6, 4], pointRadius: 0, spanGaps: true, yAxisID: "y"
             }
         ]
@@ -68,7 +68,8 @@ var grafEstados = new Chart(document.getElementById("graficoEstados").getContext
         maintainAspectRatio: false,
         cutout: "70%",
         layout: {
-            padding: { right: 8 }
+            padding: { right: 100 },
+            padding: { left: 50}
         },
         plugins: {
             legend: {
@@ -78,9 +79,9 @@ var grafEstados = new Chart(document.getElementById("graficoEstados").getContext
                 labels: {
                     usePointStyle: true,
                     pointStyle: "circle",
-                    boxWidth: 7,
-                    boxHeight: 7,
-                    padding: 10,
+                    boxWidth: 5,
+                    boxHeight: 5,
+                    padding: 8,
                     color: "#52617d",
                     font: { family: "Inter", size: 10 }
                 }
