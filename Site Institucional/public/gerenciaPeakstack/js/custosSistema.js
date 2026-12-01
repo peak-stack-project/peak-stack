@@ -19,9 +19,16 @@ let proximaConsultaCotacao = 0;
 const formatoDolar = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'USD', maximumFractionDigits: 6 });
 const formatoReal = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 6 });
 
-function moeda(valor) {
+function moeda(valor, duasCasas = false) {
     if (valor == null || !Number.isFinite(valor)) return '—';
-    return `~${(cotacao ? formatoReal : formatoDolar).format(valor)}`;
+    const formato = cotacao ? formatoReal : formatoDolar;
+    const valorFormatado = duasCasas
+        ? valor.toLocaleString('pt-BR', {
+            style: 'currency', currency: cotacao ? 'BRL' : 'USD',
+            minimumFractionDigits: 2, maximumFractionDigits: 2
+        })
+        : formato.format(valor);
+    return `~${valorFormatado}`;
 }
 
 function converterValor(valor) {
@@ -74,9 +81,6 @@ function limparCustos() {
 
 function renderizarCustos(custos) {
     limparCustos();
-    texto('cotacaoCustos', cotacao
-        ? `${formatoDolar.format(1)} = ${formatoReal.format(cotacao.taxa)} · PTAX de ${cotacao.data}`
-        : 'Cotação indisponível. Valores em USD.');
     const calculoIndisponivel = custos?.estado === 'indisponivel';
     if (!custos || (calculoIndisponivel && custos.total == null && !custos.diario?.length)) {
         texto('statusGraficoComponentes', 'Custos indisponíveis.');
@@ -86,13 +90,13 @@ function renderizarCustos(custos) {
     const custoRede = componentes.find(componente => componente.servico === 'Rede')?.valor;
     const servicos = custoRede == null ? 'EC2 + EBS' : 'EC2 + EBS + Rede';
     texto('mesCustos', `${custos.mes} · ${servicos} · mês UTC · estimativa parcial`);
-    texto('custoAcumulado', moeda(converterValor(custos.total)));
+    texto('custoAcumulado', moeda(converterValor(custos.total), true));
     texto('tempoExecucao', custos.total == null ? null : duracao(custos.segundos_ec2));
     const statusCustos = custos.total == null ? 'Aguardando custos.' : 'Custos atualizados.';
     texto('statusGraficoComponentes', calculoIndisponivel ? 'Atualização falhou. Exibindo custos salvos.' : statusCustos);
     const previsao = custos.previsao;
     if (previsao?.estado === 'disponivel') {
-        texto('previsaoProximoMes', moeda(converterValor(previsao.total)));
+        texto('previsaoProximoMes', moeda(converterValor(previsao.total), true));
         texto('mesPrevisto', `${previsao.mes} · mês completo previsto (UTC)`);
         texto('tendenciaCustos', previsao.tendencia);
         texto('comparacaoPrevisao', previsao.comparacao);

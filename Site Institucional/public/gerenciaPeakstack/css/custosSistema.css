@@ -58,11 +58,6 @@ body {
     color: #2c444d;
 }
 
-.texto_inicial .nota_custos {
-    margin: 2px 0 0;
-    font-size: 13px;
-}
-
 .acoes_cabecalho {
     flex-wrap: wrap;
     justify-content: flex-end;
