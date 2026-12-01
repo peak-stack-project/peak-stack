@@ -164,7 +164,6 @@
     const fkEmpresa = sessionStorage.FKEMPRESA_USUARIO;
     console.log(fkEmpresa);
     const HORAS_PREVISAO = 6;
-    const LIMITE_RISCO = 85;
     let graficoPrevisao = null;
 
 
@@ -201,11 +200,10 @@
                 return mostrarVazio('Dados insuficientes nos últimos 30 dias');
             }
             const ranking = calcularPeriodosPrevistos(linhas)
-                .filter(p => p.maximo >= LIMITE_RISCO)
                 .sort((a, b) => (b.maximo - a.maximo) || (b.previsto - a.previsto));
 
             if (ranking.length === 0) {
-                return mostrarVazio(`Nenhuma hora pode chegar a ${LIMITE_RISCO}% nas próximas ${HORAS_PREVISAO} horas`);
+                return mostrarVazio('Não foi possível calcular a previsão com os dados disponíveis');
             }
 
             lista.innerHTML = ranking.map((p, i) => {
@@ -302,15 +300,9 @@
             picoDetalhe.textContent =
                 `${Math.round(pico.previsto)}% de CPU prevista${pico.amanha ? ' · amanhã' : ''}`;
             const risco = periodos.reduce((m, p) => (p.maximo > m.maximo ? p : m));
-            if (risco.maximo >= LIMITE_RISCO) {
-                riscoTitulo.textContent = faixa(risco);
-                riscoDetalhe.textContent =
-                    `Pode chegar a ${Math.round(risco.maximo)}% (${Math.round(risco.minimo)}% - ${Math.round(risco.maximo)}%)${risco.amanha ? ' · amanhã' : ''}`;
-            } else {
-                riscoTitulo.textContent = 'Sem risco';
-                riscoDetalhe.textContent =
-                    `Nenhuma hora pode chegar a ${LIMITE_RISCO}% nas próximas ${HORAS_PREVISAO} horas`;
-            }
+            riscoTitulo.textContent = faixa(risco);
+            riscoDetalhe.textContent =
+                `Pode chegar a ${Math.round(risco.maximo)}% (${Math.round(risco.minimo)}% - ${Math.round(risco.maximo)}%)${risco.amanha ? ' · amanhã' : ''}`;
         } catch (erro) {
             console.error('Falha ao carregar KPIs da previsão:', erro);
             limpar('Erro ao carregar o KPI');
