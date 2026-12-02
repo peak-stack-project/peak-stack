@@ -285,10 +285,12 @@
     background: #fff;
     cursor: pointer;
     transition: 0.15s ease;
+    opacity: 0.7;
 }
 
 .srv_chip:hover {
     transform: translateY(-1px);
+    opacity: 1;
 }
 
 .srv_chip .srv_nome {
@@ -303,6 +305,25 @@
 .srv_chip.selecionado {
     transform: scale(1.06);
     z-index: 1;
+    opacity: 1;
+    transform: scale(1.1) translateY(-2px);
+    box-shadow: 0 3px 8px rgba(15, 31, 61, 0.28);
+}
+
+.srv_chip.selecionado.srv_normal {
+    box-shadow: 0 0 0 3px rgba(34, 160, 107, 0.35), 0 3px 8px rgba(15, 31, 61, 0.28);
+}
+
+.srv_chip.selecionado.srv_atencao {
+    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.35), 0 3px 8px rgba(15, 31, 61, 0.28);
+}
+
+.srv_chip.selecionado.srv_critico {
+    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.35), 0 3px 8px rgba(15, 31, 61, 0.28);
+}
+
+.srv_chip.selecionado.srv_semdados {
+    box-shadow: 0 0 0 3px rgba(102, 102, 111, 0.3), 0 3px 8px rgba(15, 31, 61, 0.28);
 }
 
 .srv_chip:focus-visible {
@@ -374,4 +395,48 @@
     gap: 12px;
     font-size: 11px;
     color: var(--cor-texto-suave);
+}
+
+.topo_dashboard {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 20px;
+}
+
+.topo_info {
+    flex-shrink: 0;
+}
+
+.servidores_barra {
+    flex: 1 1 0;
+    min-width: 0;
+    margin-top: 0;
+    align-items: flex-end;
+}
+
+.lista_servidores {
+    padding: 10px 10px 12px;
+    transform: translateY(24px);
+}
+
+.kpi_icone.verde {
+    color: #22a06b;
+    background-color: #eaf8f1;
+}
+
+.kpi_icone.azul {
+    color: #2b65ca;
+    background-color: #edf1ff;
+}
+
+.kpi_icone.amarelo {
+    color: #f59e0b;
+    background-color: #fff6e5;
+}
+
+.kpi_icone.vermelho {
+    color: #ef4444;
+    background-color: #ffebeb;
 }
