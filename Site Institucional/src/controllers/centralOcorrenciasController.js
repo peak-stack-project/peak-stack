@@ -20,11 +20,15 @@ function validarIds(req, res) {
         return null;
     }
 
-    return { idEmpresa: idEmpresa, idOcorrencia: idOcorrencia };
+    return {
+        idEmpresa: idEmpresa,
+        idOcorrencia: idOcorrencia
+    };
 }
 
 function listar(req, res) {
     var ids = validarIds(req, res);
+
     if (!ids) return;
 
     var filtros = {
@@ -33,14 +37,11 @@ function listar(req, res) {
         maquina: req.query.maquina || ""
     };
 
-    ocorrenciaModel.sincronizarOcorrencias(ids.idEmpresa)
-        .then(function () {
-            return Promise.all([
-                ocorrenciaModel.resumo(ids.idEmpresa),
-                ocorrenciaModel.listarOcorrencias(ids.idEmpresa, filtros),
-                ocorrenciaModel.listarServidores(ids.idEmpresa)
-            ]);
-        })
+    Promise.all([
+        ocorrenciaModel.resumo(ids.idEmpresa),
+        ocorrenciaModel.listarOcorrencias(ids.idEmpresa, filtros),
+        ocorrenciaModel.listarServidores(ids.idEmpresa)
+    ])
         .then(function (resultado) {
             res.json({
                 resumo: resultado[0][0],
@@ -50,6 +51,7 @@ function listar(req, res) {
         })
         .catch(function (erro) {
             console.log(erro);
+
             res.status(500).json({
                 mensagem: "Erro ao carregar ocorrências.",
                 erro: erro.sqlMessage || String(erro)
@@ -68,7 +70,7 @@ function gerarSugestoes(tipo) {
             ],
             recomendacoes: [
                 "Identificar os processos com maior consumo de CPU.",
-                "Verificar tarefas em execução e avaliar a necessidade de distribuir a carga."
+                "Verificar tarefas em execução e avaliar a distribuição da carga."
             ]
         };
     }
@@ -81,12 +83,16 @@ function gerarSugestoes(tipo) {
             ],
             recomendacoes: [
                 "Verificar os processos com maior consumo de memória.",
-                "Avaliar a necessidade de encerrar processos desnecessários ou ampliar a memória."
+                "Avaliar a necessidade de encerrar processos desnecessários."
             ]
         };
     }
 
-    if (tipo.includes("rede") || tipo.includes("conex") || tipo.includes("pacote")) {
+    if (
+        tipo.includes("rede") ||
+        tipo.includes("conex") ||
+        tipo.includes("pacote")
+    ) {
         return {
             causas: [
                 "Instabilidade na comunicação de rede.",
@@ -103,11 +109,11 @@ function gerarSugestoes(tipo) {
         return {
             causas: [
                 "Armazenamento próximo da capacidade máxima.",
-                "Arquivos temporários ou aplicações ocupando espaço excessivo."
+                "Arquivos ou aplicações ocupando espaço excessivo."
             ],
             recomendacoes: [
                 "Verificar o espaço disponível no armazenamento.",
-                "Avaliar a limpeza de arquivos desnecessários ou a expansão do disco."
+                "Avaliar a limpeza de arquivos desnecessários."
             ]
         };
     }
@@ -126,9 +132,13 @@ function gerarSugestoes(tipo) {
 
 function detalhe(req, res) {
     var ids = validarIds(req, res);
+
     if (!ids) return;
 
-    ocorrenciaModel.buscarDetalhe(ids.idEmpresa, ids.idOcorrencia)
+    ocorrenciaModel.buscarDetalhe(
+        ids.idEmpresa,
+        ids.idOcorrencia
+    )
         .then(function (resultado) {
             if (resultado.length === 0) {
                 return res.status(404).json({
@@ -138,28 +148,35 @@ function detalhe(req, res) {
 
             var ocorrencia = resultado[0];
 
-            return ocorrenciaModel.buscarHistorico(ids.idOcorrencia)
-                .then(function (historico) {
-                    var sugestoes = gerarSugestoes(ocorrencia.tipoComponente);
+            return ocorrenciaModel.buscarHistorico(
+                ids.idEmpresa,
+                ids.idOcorrencia
+            ).then(function (historico) {
+                var sugestoes = gerarSugestoes(
+                    ocorrencia.tipoComponente
+                );
 
-                    res.json({
-                        ocorrencia: ocorrencia,
-                        metricas: {
-                            cpu: ocorrencia.cpu,
-                            ram: ocorrencia.ram,
-                            pacotes: ocorrencia.pacotes,
-                            latencia: ocorrencia.latencia,
-                            reqs: null,
-                            sla: null
-                        },
-                        causas: sugestoes.causas,
-                        recomendacoes: sugestoes.recomendacoes,
-                        historico: historico
-                    });
+                res.json({
+                    ocorrencia: ocorrencia,
+
+                    metricas: {
+                        cpu: ocorrencia.cpu,
+                        ram: ocorrencia.ram,
+                        pacotes: ocorrencia.pacotes,
+                        latencia: ocorrencia.latencia,
+                        reqs: null,
+                        sla: null
+                    },
+
+                    causas: sugestoes.causas,
+                    recomendacoes: sugestoes.recomendacoes,
+                    historico: historico
                 });
+            });
         })
         .catch(function (erro) {
             console.log(erro);
+
             res.status(500).json({
                 mensagem: "Erro ao carregar detalhes.",
                 erro: erro.sqlMessage || String(erro)
@@ -172,135 +189,37 @@ function alterarStatus(req, res) {
     if (!ids) return;
 
     var status = req.body.status;
-    var statusPermitidos = [
-        "Pendente",
-        "Em investigação",
-        "Resolvida"
-    ];
+    var consciente;
 
-    if (!statusPermitidos.includes(status)) {
-        return res.status(400).json({
-            mensagem: "Status inválido."
-        });
+    if (status === "Pendente") {
+        consciente = 0;
+    } else if (status === "Reconhecida" || status === "Em investigação") {
+        consciente = 1;
+    } else if (status === "Resolvida") {
+        consciente = 2;
+    } else {
+        return res.status(400).json({ mensagem: "Status inválido." });
     }
 
     ocorrenciaModel.buscarOcorrencia(ids.idEmpresa, ids.idOcorrencia)
         .then(function (resultado) {
             if (resultado.length === 0) {
-                return res.status(404).json({
-                    mensagem: "Ocorrência não encontrada."
-                });
+                return res.status(404).json({ mensagem: "Ocorrência não encontrada." });
             }
 
-            var anterior = resultado[0].status;
-
-            if (anterior === status) {
-                return res.json({
-                    mensagem: "A ocorrência já possui esse status."
-                });
-            }
-
-            return ocorrenciaModel.atualizarStatus(
+            return ocorrenciaModel.atualizarReconhecimento(
                 ids.idEmpresa,
                 ids.idOcorrencia,
-                status
+                consciente
             ).then(function () {
-                return ocorrenciaModel.registrarHistorico(
-                    ids.idOcorrencia,
-                    "STATUS",
-                    anterior,
-                    status,
-                    "Status alterado de " + anterior + " para " + status + "."
-                );
-            }).then(function () {
                 res.json({
-                    mensagem: "Status atualizado com sucesso."
+                    mensagem: "Status atualizado para " + status + ".",
+                    consciente: consciente
                 });
             });
         })
         .catch(function (erro) {
-            console.log(erro);
-            res.status(500).json({
-                mensagem: "Erro ao atualizar o status.",
-                erro: erro.sqlMessage || String(erro)
-            });
-        });
-}
-
-function alterarResponsavel(req, res) {
-    var ids = validarIds(req, res);
-    if (!ids) return;
-
-    var idUsuario = req.body.idUsuario;
-
-    if (idUsuario !== null && idUsuario !== "") {
-        idUsuario = Number(idUsuario);
-
-        if (!Number.isInteger(idUsuario) || idUsuario <= 0) {
-            return res.status(400).json({
-                mensagem: "Responsável inválido."
-            });
-        }
-    } else {
-        idUsuario = null;
-    }
-
-    Promise.all([
-        ocorrenciaModel.buscarOcorrencia(ids.idEmpresa, ids.idOcorrencia),
-        ocorrenciaModel.listarUsuarios(ids.idEmpresa)
-    ])
-        .then(function (resultado) {
-            var ocorrencia = resultado[0][0];
-            var usuarios = resultado[1];
-
-            if (!ocorrencia) {
-                return res.status(404).json({
-                    mensagem: "Ocorrência não encontrada."
-                });
-            }
-
-            var responsavel = null;
-
-            if (idUsuario !== null) {
-                responsavel = usuarios.find(function (u) {
-                    return Number(u.id) === idUsuario;
-                });
-
-                if (!responsavel) {
-                    return res.status(400).json({
-                        mensagem: "Usuário não pertence a esta empresa."
-                    });
-                }
-            }
-
-            return ocorrenciaModel.atualizarResponsavel(
-                ids.idEmpresa,
-                ids.idOcorrencia,
-                idUsuario
-            ).then(function () {
-                var descricao = responsavel
-                    ? "Responsável definido: " + responsavel.nome + "."
-                    : "Responsável removido.";
-
-                return ocorrenciaModel.registrarHistorico(
-                    ids.idOcorrencia,
-                    "RESPONSAVEL",
-                    null,
-                    null,
-                    descricao
-                );
-            }).then(function () {
-                res.json({
-                    mensagem: "Responsável atualizado com sucesso."
-                });
-            });
-        })
-        .catch(function (erro) {
-            console.log(erro);
-            res.status(500).json({
-                mensagem: "Erro ao atualizar responsável.",
-                erro: erro.sqlMessage || String(erro)
-            });
+            res.status(500).json({ mensagem: "Erro ao atualizar status.", erro: String(erro) });
         });
 }
 
@@ -309,21 +228,23 @@ function usuarios(req, res) {
     if (!ids) return;
 
     ocorrenciaModel.listarUsuarios(ids.idEmpresa)
-        .then(function (resultado) {
-            res.json(resultado);
-        })
-        .catch(function (erro) {
-            console.log(erro);
-            res.status(500).json({
-                mensagem: "Erro ao buscar usuários."
-            });
-        });
+        .then(function (resultado) { res.json(resultado); })
+        .catch(function (erro) { res.status(500).json({ mensagem: "Erro ao listar usuários.", erro: String(erro) }); });
+}
+
+function alterarResponsavel(req, res) {
+    var ids = validarIds(req, res);
+    if (!ids) return;
+
+    ocorrenciaModel.atualizarReconhecimento(ids.idEmpresa, ids.idOcorrencia, 1)
+        .then(function () { res.json({ mensagem: "Responsável atribuído com sucesso." }); })
+        .catch(function (erro) { res.status(500).json({ mensagem: "Erro ao atribuir responsável.", erro: String(erro) }); });
 }
 
 module.exports = {
     listar,
     detalhe,
     alterarStatus,
-    alterarResponsavel,
-    usuarios
+    usuarios,
+    alterarResponsavel
 };
