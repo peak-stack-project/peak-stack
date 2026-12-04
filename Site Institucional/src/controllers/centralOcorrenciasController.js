@@ -43,7 +43,12 @@ function listar(req, res) {
     ])
         .then(function (resultado) {
             res.json({
-                resumo: resultado[0][0],
+                resumo: resultado[0][0] || {
+                    abertas: 0,
+                    criticas: 0,
+                    investigacao: 0,
+                    resolvidas: 0
+                },
                 ocorrencias: resultado[1],
                 servidores: resultado[2]
             });
