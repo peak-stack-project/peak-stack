@@ -316,12 +316,6 @@ function renderizarDetalhe(dados) {
     document.getElementById("detalhe_latencia").textContent =
         formatarMetrica(m.latencia, " ms");
 
-    document.getElementById("detalhe_reqs").textContent =
-        formatarMetrica(m.reqs, "");
-
-    document.getElementById("detalhe_sla").textContent =
-        formatarMetrica(m.sla, "");
-
     document.getElementById("detalhe_justificativa").textContent =
         o.descricao || "Sem justificativa cadastrada.";
 
@@ -329,23 +323,27 @@ function renderizarDetalhe(dados) {
     preencherLista("detalhe_recomendacoes", dados.recomendacoes);
 
     var historico = document.getElementById("detalhe_historico");
-    if (dados.historico.length === 0) {
-        historico.textContent = "Sem alterações registradas.";
-    } else {
-        historico.textContent = dados.historico.map(function (evento) {
-            return formatarData(evento.dt_hr) + " — " + evento.descricao;
-        }).join("\n");
+    if (historico) {
+        if (dados.historico.length === 0) {
+            historico.textContent = "Sem alterações registradas.";
+        } else {
+            historico.textContent = dados.historico.map(function (evento) {
+                return formatarData(evento.dt_hr) + " — " + evento.descricao;
+            }).join("\n");
+        }
     }
 
     var selectResponsavel = document.getElementById("responsavel_ocorrencia");
-    var idResponsavel = "";
-    if (o.responsavel) {
-        var opcao = Array.from(selectResponsavel.options).find(function (item) {
-            return item.textContent === o.responsavel;
-        });
-        if (opcao) idResponsavel = opcao.value;
+    if (selectResponsavel) {
+        var idResponsavel = "";
+        if (o.responsavel) {
+            var opcao = Array.from(selectResponsavel.options).find(function (item) {
+                return item.textContent === o.responsavel;
+            });
+            if (opcao) idResponsavel = opcao.value;
+        }
+        selectResponsavel.value = idResponsavel;
     }
-    selectResponsavel.value = idResponsavel;
 }
 
 function preencherLista(id, itens) {
@@ -363,23 +361,30 @@ function limparDetalhes() {
     document.getElementById("detalhe_prioridade").textContent = "--";
     document.getElementById("detalhe_prioridade").className = "oc_badge";
 
-    ["detalhe_cpu", "detalhe_ram", "detalhe_pacotes", "detalhe_latencia", "detalhe_reqs", "detalhe_sla"]
+    ["detalhe_cpu", "detalhe_ram", "detalhe_pacotes", "detalhe_latencia"]
         .forEach(function (id) {
-            document.getElementById(id).textContent = "--";
+            var el = document.getElementById(id);
+            if (el) el.textContent = "--";
         });
 
     document.getElementById("detalhe_justificativa").textContent =
         "Selecione uma linha da tabela para visualizar os detalhes.";
     document.getElementById("detalhe_causas").innerHTML = "";
     document.getElementById("detalhe_recomendacoes").innerHTML = "";
-    document.getElementById("detalhe_historico").textContent = "Sem eventos registrados.";
-    document.getElementById("responsavel_ocorrencia").value = "";
+
+    var historico = document.getElementById("detalhe_historico");
+    if (historico) historico.textContent = "Sem eventos registrados.";
+
+    var selectResponsavel = document.getElementById("responsavel_ocorrencia");
+    if (selectResponsavel) selectResponsavel.value = "";
 }
 
 function carregarResponsaveis() {
+    var select = document.getElementById("responsavel_ocorrencia");
+    if (!select) return;
+
     requisicao(API + "/usuarios/" + idEmpresa, "GET")
         .then(function (usuarios) {
-            var select = document.getElementById("responsavel_ocorrencia");
             select.innerHTML = '<option value="">Responsável ▾</option>';
             usuarios.forEach(function (usuario) {
                 var option = document.createElement("option");
@@ -423,12 +428,17 @@ function alterarResponsavel(idUsuario) {
         });
 }
 
-function mostrarFeedback(mensagem) {
+function mostrarFeedback(mensagem, isErro) {
     var feedback = document.getElementById("feedback_acao");
+    if (!feedback) return;
+
     feedback.textContent = mensagem;
+    feedback.classList.toggle("erro", Boolean(isErro));
+
     setTimeout(function () {
         feedback.textContent = "";
-    }, 4000);
+        feedback.classList.remove("erro");
+    }, 5000);
 }
 
 function formatarMetrica(valor, unidade) {
@@ -443,21 +453,27 @@ function formatarData(data) {
     if (isNaN(dataObj.getTime())) return data;
     return dataObj.toLocaleString("pt-BR");
 }
-   function configurarAcoes() {
-    document.getElementById("btn_investigar")
-        .addEventListener("click", function () {
+function configurarAcoes() {
+    var btnInvestigar = document.getElementById("btn_investigar");
+    if (btnInvestigar) {
+        btnInvestigar.addEventListener("click", function () {
             alterarStatus("Em investigação");
         });
+    }
 
-    document.getElementById("btn_resolver")
-        .addEventListener("click", function () {
+    var btnResolver = document.getElementById("btn_resolver");
+    if (btnResolver) {
+        btnResolver.addEventListener("click", function () {
             alterarStatus("Resolvida");
         });
+    }
 
-    document.getElementById("responsavel_ocorrencia")
-        .addEventListener("change", function () {
+    var selectResponsavel = document.getElementById("responsavel_ocorrencia");
+    if (selectResponsavel) {
+        selectResponsavel.addEventListener("change", function () {
             alterarResponsavel(this.value);
         });
+    }
 
     var btnSlack = document.getElementById("btn_relatorio_slack");
     if (btnSlack) {
@@ -465,12 +481,17 @@ function formatarData(data) {
             btnSlack.disabled = true;
             btnSlack.textContent = "Enviando...";
 
-            requisicao(API + "/relatorio-slack/" + idEmpresa, "POST")
+            requisicao(API + "/relatorio-slack/" + idEmpresa, "POST", {
+                idOcorrencia: ocorrenciaSelecionada,
+                idMaquina: filtroMaquina === "Todos" ? null : filtroMaquina,
+                prioridade: filtroPrioridade,
+                situacao: filtroSituacao
+            })
                 .then(function (resposta) {
-                    mostrarFeedback(resposta.mensagem);
+                    mostrarFeedback(resposta.mensagem, false);
                 })
                 .catch(function (erro) {
-                    mostrarFeedback(erro.message);
+                    mostrarFeedback(erro.message, true);
                 })
                 .finally(function () {
                     btnSlack.disabled = false;

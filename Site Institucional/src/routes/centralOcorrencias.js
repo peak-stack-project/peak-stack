@@ -17,6 +17,10 @@ router.get("/:idEmpresa", function (req, res) {
     centralOcorrenciasController.listar(req, res);
 });
 
+router.post("/relatorio-slack/:idEmpresa", function (req, res) {
+    centralOcorrenciasController.enviarRelatorioSlack(req, res);
+});
+
 router.put("/status/:idEmpresa/:idOcorrencia", function (req, res) {
     centralOcorrenciasController.alterarStatus(req, res);
 });
