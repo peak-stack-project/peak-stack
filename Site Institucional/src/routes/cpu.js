@@ -23,4 +23,8 @@ router.get("/previsao/:fkEmpresa/:idMaquina", function (req, res) {
     cpuController.buscarMediasPorHora(req, res);
 });
 
+router.post("/relatorio/enviar/:fkEmpresa", function (req, res) {
+    cpuController.enviarRelatorio(req, res);
+});
+
 module.exports = router;

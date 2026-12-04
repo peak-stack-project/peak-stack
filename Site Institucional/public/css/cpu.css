@@ -440,3 +440,35 @@
     color: #ef4444;
     background-color: #ffebeb;
 }
+
+.servidores_topo {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+}
+
+.btn_relatorio {
+    padding: 5px 12px;
+    border: 1px solid var(--cor-primaria);
+    border-radius: 999px;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+    color: var(--cor-primaria);
+    background: var(--cor-primaria-clara);
+    cursor: pointer;
+    transition: 0.2s ease;
+}
+
+.btn_relatorio:hover {
+    color: #fff;
+    background: var(--cor-primaria);
+}
+
+.btn_relatorio:disabled {
+    opacity: 0.6;
+    cursor: default;
+}

@@ -153,6 +153,29 @@ function buscarMediasPorHora(req, res) {
         });
 }
 
+const { execFile } = require("child_process");
+const path = require("path");
+
+function enviarRelatorio(req, res) {
+    var fkEmpresa = Number(req.params.fkEmpresa);
+
+    if (!idValido(fkEmpresa)) {
+        return res.status(400).json({ detalhe: "fkEmpresa inválido!" });
+    }
+     var script = path.join(__dirname, "../../Python/relatorio_cpu.py");
+    var python = process.platform === "win32" ? "python" : "python3";
+
+    execFile(python, [script, "--empresa", String(fkEmpresa)], { timeout: 120000 }, function (erro, stdout, stderr) {
+        if (erro) {
+            console.log("Erro ao gerar o relatório de CPU: ", stderr || erro.message);
+            return res.status(500).json({ detalhe: stderr || erro.message });
+        }
+
+        console.log(stdout);
+        res.status(200).json({ ok: true });
+    });
+}
+
 module.exports = {
     buscarDadosBoxplot,
     buscarMaiorPico,
