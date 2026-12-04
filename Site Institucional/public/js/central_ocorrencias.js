@@ -41,7 +41,17 @@ function requisicao(url, metodo, dados) {
     }
 
     return fetch(url, configuracao).then(function (resposta) {
-        return resposta.json().then(function (dadosResposta) {
+        return resposta.text().then(function (texto) {
+            var dadosResposta = null;
+
+            try {
+                dadosResposta = texto ? JSON.parse(texto) : {};
+            } catch (e) {
+                throw new Error(
+                    "Erro inesperado do servidor (HTTP " + resposta.status + ")."
+                );
+            }
+
             if (!resposta.ok) {
                 throw new Error(
                     dadosResposta.mensagem || "Erro na comunicação com o servidor."
@@ -132,6 +142,8 @@ function carregarOcorrencias() {
 }
 
 function atualizarIndicadores(resumo) {
+    resumo = resumo || {};
+
     document.getElementById("total_abertas").textContent =
         resumo.abertas || 0;
 
