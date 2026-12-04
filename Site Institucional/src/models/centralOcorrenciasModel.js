@@ -1,48 +1,32 @@
 
 var database = require("../database/config");
 
-function sincronizarOcorrencias(idEmpresa) {
-    var instrucaoSql = `
-        INSERT IGNORE INTO ocorrencia (fk_discretizada, fk_empresa)
-        SELECT
-            d.id,
-            m.fk_empresa
-        FROM discretizada d
-        INNER JOIN leitura l ON d.fk_leitura = l.id
-        INNER JOIN config_maq cm ON l.fk_config_maq = cm.id
-        INNER JOIN maquina m ON cm.fk_maquina = m.id
-        WHERE m.fk_empresa = ${idEmpresa}
-          AND d.situacao IN ('Crítico', 'Alerta')
-          AND l.dt_hr_leitura >= NOW() - INTERVAL 24 HOUR;
-    `;
-
-    return database.executar(instrucaoSql);
-}
-
 function resumo(idEmpresa) {
     var instrucaoSql = `
         SELECT
             COUNT(CASE
-                WHEN o.status <> 'Resolvida' THEN 1
+                WHEN d.consciente = 0 THEN 1
             END) AS abertas,
 
             COUNT(CASE
                 WHEN d.situacao = 'Crítico'
-                 AND o.status <> 'Resolvida' THEN 1
+                 AND d.consciente = 0 THEN 1
             END) AS criticas,
 
             COUNT(CASE
-                WHEN o.status = 'Em investigação' THEN 1
+                WHEN d.consciente = 1 THEN 1
             END) AS investigacao,
 
-            COUNT(CASE
-                WHEN o.status = 'Resolvida' THEN 1
-            END) AS resolvidas
+            COUNT(CASE WHEN d.consciente = 2 THEN 1 END) AS resolvidas
 
-        FROM ocorrencia o
-        INNER JOIN discretizada d ON o.fk_discretizada = d.id
+
+        FROM discretizada d
         INNER JOIN leitura l ON d.fk_leitura = l.id
-        WHERE o.fk_empresa = ${idEmpresa}
+        INNER JOIN config_maq cm ON l.fk_config_maq = cm.id
+        INNER JOIN maquina m ON cm.fk_maquina = m.id
+
+        WHERE m.fk_empresa = ${idEmpresa}
+          AND d.situacao IN ('Crítico', 'Alerta')
           AND l.dt_hr_leitura >= NOW() - INTERVAL 24 HOUR;
     `;
 
@@ -58,21 +42,27 @@ function listarOcorrencias(idEmpresa, filtros) {
         where += " AND d.situacao = 'Alerta' ";
     }
 
-    if (
-        filtros.situacao === "Pendente" ||
-        filtros.situacao === "Em investigação" ||
-        filtros.situacao === "Resolvida"
+    if (filtros.situacao === "Pendente") {
+        where += " AND d.consciente = 0 ";
+    } else if (
+        filtros.situacao === "Reconhecida" ||
+        filtros.situacao === "Em investigação"
     ) {
-        where += ` AND o.status = '${filtros.situacao}' `;
+        where += " AND d.consciente = 1 ";
+    } else if (filtros.situacao === "Resolvida") {
+        where += " AND d.consciente = 2 ";
     }
 
-    if (filtros.maquina && Number.isInteger(Number(filtros.maquina))) {
+    if (
+        filtros.maquina &&
+        Number.isInteger(Number(filtros.maquina))
+    ) {
         where += ` AND m.id = ${Number(filtros.maquina)} `;
     }
 
     var instrucaoSql = `
         SELECT
-            o.id AS idOcorrencia,
+            d.id AS idOcorrencia,
             m.id AS idMaquina,
             m.nome AS servidor,
 
@@ -86,46 +76,55 @@ function listarOcorrencias(idEmpresa, filtros) {
                 CONCAT(cc.tipo, ' em ', d.situacao)
             ) AS descricao,
 
-            o.status AS situacao,
-            l.dt_hr_leitura AS aberta,
-            u.nome AS responsavel,
-            d.situacao AS gravidade,
-            cc.tipo AS tipoComponente
+            CASE
+                WHEN d.consciente = 2 THEN 'Resolvida'
+                WHEN d.consciente = 1 THEN 'Em investigação'
+                ELSE 'Pendente'
+            END AS situacao,
 
-        FROM ocorrencia o
-        INNER JOIN discretizada d ON o.fk_discretizada = d.id
+            l.dt_hr_leitura AS aberta,
+            NULL AS responsavel,
+            d.situacao AS gravidade,
+            cc.tipo AS tipoComponente,
+            d.consciente AS consciente
+
+        FROM discretizada d
         INNER JOIN leitura l ON d.fk_leitura = l.id
         INNER JOIN config_maq cm ON l.fk_config_maq = cm.id
         INNER JOIN componentes c ON cm.fk_componentes = c.id
-        INNER JOIN configuracao_comp cc ON c.fk_configuracao_comp = cc.id
+        INNER JOIN configuracao_comp cc
+            ON c.fk_configuracao_comp = cc.id
         INNER JOIN maquina m ON cm.fk_maquina = m.id
-        LEFT JOIN usuario u ON o.fk_usuario_responsavel = u.id
 
-        WHERE o.fk_empresa = ${idEmpresa}
+        WHERE m.fk_empresa = ${idEmpresa}
+          AND d.situacao IN ('Crítico', 'Alerta')
           AND l.dt_hr_leitura >= NOW() - INTERVAL 24 HOUR
           ${where}
 
         ORDER BY
             FIELD(d.situacao, 'Crítico', 'Alerta'),
-            FIELD(o.status, 'Pendente', 'Em investigação', 'Resolvida'),
+            d.consciente ASC,
             l.dt_hr_leitura DESC;
     `;
 
     return database.executar(instrucaoSql);
 }
 
+
 function listarServidores(idEmpresa) {
     var instrucaoSql = `
         SELECT DISTINCT
             m.id,
             m.nome
-        FROM ocorrencia o
-        INNER JOIN discretizada d ON o.fk_discretizada = d.id
+        FROM discretizada d
         INNER JOIN leitura l ON d.fk_leitura = l.id
         INNER JOIN config_maq cm ON l.fk_config_maq = cm.id
         INNER JOIN maquina m ON cm.fk_maquina = m.id
-        WHERE o.fk_empresa = ${idEmpresa}
+
+        WHERE m.fk_empresa = ${idEmpresa}
+          AND d.situacao IN ('Crítico', 'Alerta')
           AND l.dt_hr_leitura >= NOW() - INTERVAL 24 HOUR
+
         ORDER BY m.nome;
     `;
 
@@ -135,22 +134,29 @@ function listarServidores(idEmpresa) {
 function buscarDetalhe(idEmpresa, idOcorrencia) {
     var instrucaoSql = `
         SELECT
-            o.id AS idOcorrencia,
-            o.status AS situacao,
-            o.criado_em,
+            d.id AS idOcorrencia,
+            CASE
+                WHEN d.consciente = 2 THEN 'Resolvida'
+                WHEN d.consciente = 1 THEN 'Em investigação'
+                ELSE 'Pendente'
+            END AS situacao,
+
+            d.consciente,
             d.situacao AS gravidade,
             d.descricao,
             l.dt_hr_leitura AS aberta,
+
             m.id AS idMaquina,
             m.nome AS servidor,
             cc.tipo AS tipoComponente,
-            u.nome AS responsavel,
 
             (
                 SELECT l2.valor
                 FROM leitura l2
-                INNER JOIN config_maq cm2 ON l2.fk_config_maq = cm2.id
-                INNER JOIN componentes c2 ON cm2.fk_componentes = c2.id
+                INNER JOIN config_maq cm2
+                    ON l2.fk_config_maq = cm2.id
+                INNER JOIN componentes c2
+                    ON cm2.fk_componentes = c2.id
                 INNER JOIN configuracao_comp cc2
                     ON c2.fk_configuracao_comp = cc2.id
                 WHERE cm2.fk_maquina = m.id
@@ -163,8 +169,10 @@ function buscarDetalhe(idEmpresa, idOcorrencia) {
             (
                 SELECT l2.valor
                 FROM leitura l2
-                INNER JOIN config_maq cm2 ON l2.fk_config_maq = cm2.id
-                INNER JOIN componentes c2 ON cm2.fk_componentes = c2.id
+                INNER JOIN config_maq cm2
+                    ON l2.fk_config_maq = cm2.id
+                INNER JOIN componentes c2
+                    ON cm2.fk_componentes = c2.id
                 INNER JOIN configuracao_comp cc2
                     ON c2.fk_configuracao_comp = cc2.id
                 WHERE cm2.fk_maquina = m.id
@@ -177,8 +185,10 @@ function buscarDetalhe(idEmpresa, idOcorrencia) {
             (
                 SELECT l2.valor
                 FROM leitura l2
-                INNER JOIN config_maq cm2 ON l2.fk_config_maq = cm2.id
-                INNER JOIN componentes c2 ON cm2.fk_componentes = c2.id
+                INNER JOIN config_maq cm2
+                    ON l2.fk_config_maq = cm2.id
+                INNER JOIN componentes c2
+                    ON cm2.fk_componentes = c2.id
                 INNER JOIN configuracao_comp cc2
                     ON c2.fk_configuracao_comp = cc2.id
                 WHERE cm2.fk_maquina = m.id
@@ -190,8 +200,10 @@ function buscarDetalhe(idEmpresa, idOcorrencia) {
             (
                 SELECT l2.valor
                 FROM leitura l2
-                INNER JOIN config_maq cm2 ON l2.fk_config_maq = cm2.id
-                INNER JOIN componentes c2 ON cm2.fk_componentes = c2.id
+                INNER JOIN config_maq cm2
+                    ON l2.fk_config_maq = cm2.id
+                INNER JOIN componentes c2
+                    ON cm2.fk_componentes = c2.id
                 INNER JOIN configuracao_comp cc2
                     ON c2.fk_configuracao_comp = cc2.id
                 WHERE cm2.fk_maquina = m.id
@@ -200,37 +212,95 @@ function buscarDetalhe(idEmpresa, idOcorrencia) {
                 LIMIT 1
             ) AS latencia
 
-        FROM ocorrencia o
-        INNER JOIN discretizada d ON o.fk_discretizada = d.id
+        FROM discretizada d
         INNER JOIN leitura l ON d.fk_leitura = l.id
         INNER JOIN config_maq cm ON l.fk_config_maq = cm.id
         INNER JOIN componentes c ON cm.fk_componentes = c.id
-        INNER JOIN configuracao_comp cc ON c.fk_configuracao_comp = cc.id
+        INNER JOIN configuracao_comp cc
+            ON c.fk_configuracao_comp = cc.id
         INNER JOIN maquina m ON cm.fk_maquina = m.id
-        LEFT JOIN usuario u ON o.fk_usuario_responsavel = u.id
 
-        WHERE o.fk_empresa = ${idEmpresa}
-          AND o.id = ${idOcorrencia}
+        WHERE m.fk_empresa = ${idEmpresa}
+          AND d.id = ${idOcorrencia}
         LIMIT 1;
     `;
 
     return database.executar(instrucaoSql);
 }
 
-function buscarHistorico(idOcorrencia) {
+
+
+function buscarHistorico(idEmpresa, idOcorrencia) {
     var instrucaoSql = `
         SELECT
-            h.acao,
-            h.status_anterior,
-            h.status_novo,
-            h.descricao,
-            h.dt_hr,
-            u.nome AS usuario
-        FROM ocorrencia_historico h
-        LEFT JOIN usuario u ON h.fk_usuario = u.id
-        WHERE h.fk_ocorrencia = ${idOcorrencia}
-        ORDER BY h.dt_hr DESC
+            l2.valor,
+            l2.dt_hr_leitura AS dt_hr,
+            cc2.tipo AS componente,
+            cc2.unidade_medida,
+            d2.situacao,
+            d2.descricao
+
+        FROM discretizada d
+        INNER JOIN leitura l ON d.fk_leitura = l.id
+        INNER JOIN config_maq cm ON l.fk_config_maq = cm.id
+        INNER JOIN maquina m ON cm.fk_maquina = m.id
+
+        INNER JOIN config_maq cm2
+            ON cm2.fk_maquina = cm.fk_maquina
+           AND cm2.fk_componentes = cm.fk_componentes
+
+        INNER JOIN leitura l2
+            ON l2.fk_config_maq = cm2.id
+
+        INNER JOIN componentes c2
+            ON cm2.fk_componentes = c2.id
+
+        INNER JOIN configuracao_comp cc2
+            ON c2.fk_configuracao_comp = cc2.id
+
+        LEFT JOIN discretizada d2
+            ON d2.fk_leitura = l2.id
+
+        WHERE m.fk_empresa = ${idEmpresa}
+          AND d.id = ${idOcorrencia}
+
+        ORDER BY l2.dt_hr_leitura DESC
         LIMIT 10;
+    `;
+
+    return database.executar(instrucaoSql);
+}
+
+
+function atualizarReconhecimento(idEmpresa, idOcorrencia, consciente) {
+    var instrucaoSql = `
+        UPDATE discretizada d
+        INNER JOIN leitura l ON d.fk_leitura = l.id
+        INNER JOIN config_maq cm ON l.fk_config_maq = cm.id
+        INNER JOIN maquina m ON cm.fk_maquina = m.id
+
+        SET d.consciente = ${consciente}
+
+        WHERE d.id = ${idOcorrencia}
+          AND m.fk_empresa = ${idEmpresa};
+    `;
+
+    return database.executar(instrucaoSql);
+}
+
+function buscarOcorrencia(idEmpresa, idOcorrencia) {
+    var instrucaoSql = `
+        SELECT
+            d.id,
+            d.consciente,
+            d.situacao
+        FROM discretizada d
+        INNER JOIN leitura l ON d.fk_leitura = l.id
+        INNER JOIN config_maq cm ON l.fk_config_maq = cm.id
+        INNER JOIN maquina m ON cm.fk_maquina = m.id
+
+        WHERE d.id = ${idOcorrencia}
+          AND m.fk_empresa = ${idEmpresa};
     `;
 
     return database.executar(instrucaoSql);
@@ -247,73 +317,13 @@ function listarUsuarios(idEmpresa) {
     return database.executar(instrucaoSql);
 }
 
-function atualizarStatus(idEmpresa, idOcorrencia, status) {
-    var instrucaoSql = `
-        UPDATE ocorrencia
-        SET status = '${status}'
-        WHERE id = ${idOcorrencia}
-          AND fk_empresa = ${idEmpresa};
-    `;
-
-    return database.executar(instrucaoSql);
-}
-
-function atualizarResponsavel(idEmpresa, idOcorrencia, idUsuario) {
-    var instrucaoSql = `
-        UPDATE ocorrencia
-        SET fk_usuario_responsavel = ${idUsuario === null ? "NULL" : idUsuario}
-        WHERE id = ${idOcorrencia}
-          AND fk_empresa = ${idEmpresa};
-    `;
-
-    return database.executar(instrucaoSql);
-}
-
-function registrarHistorico(
-    idOcorrencia,
-    acao,
-    statusAnterior,
-    statusNovo,
-    descricao
-) {
-    var texto = descricao.replace(/'/g, "''");
-
-    var instrucaoSql = `
-        INSERT INTO ocorrencia_historico
-            (fk_ocorrencia, acao, status_anterior, status_novo, descricao)
-        VALUES (
-            ${idOcorrencia},
-            '${acao}',
-            ${statusAnterior ? `'${statusAnterior}'` : "NULL"},
-            ${statusNovo ? `'${statusNovo}'` : "NULL"},
-            '${texto}'
-        );
-    `;
-
-    return database.executar(instrucaoSql);
-}
-
-function buscarOcorrencia(idEmpresa, idOcorrencia) {
-    var instrucaoSql = `
-        SELECT id, status, fk_usuario_responsavel
-        FROM ocorrencia
-        WHERE id = ${idOcorrencia}
-          AND fk_empresa = ${idEmpresa};
-    `;
-
-    return database.executar(instrucaoSql);
-}
-
 module.exports = {
-    sincronizarOcorrencias,
     resumo,
     listarOcorrencias,
     listarServidores,
     buscarDetalhe,
     buscarHistorico,
-    listarUsuarios,
-    atualizarStatus,
-    atualizarResponsavel,
-    registrarHistorico,
-    buscarOcorrencia
+    atualizarReconhecimento,
+    buscarOcorrencia,
+    listarUsuarios
 };
