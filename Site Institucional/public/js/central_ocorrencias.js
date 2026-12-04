@@ -1,7 +1,7 @@
-
 var idEmpresa = sessionStorage.getItem("ID_EMPRESA") ||
     sessionStorage.getItem("idEmpresa") ||
-    sessionStorage.ID_EMPRESA;
+    sessionStorage.ID_EMPRESA ||
+    "1";
 
 var ocorrenciaSelecionada = null;
 
@@ -188,6 +188,14 @@ function preencherServidores(servidores) {
     }
 }
 
+function obterClassePrioridade(prioridade) {
+    var p = String(prioridade || "P4").toLowerCase();
+    if (p === "p1" || p === "p2" || p === "p3" || p === "p4") {
+        return "prioridade-" + p;
+    }
+    return "prioridade-p4";
+}
+
 function renderizarOcorrencias(ocorrencias) {
     var tbody = document.getElementById("lista_ocorrencias");
     var mensagem = document.getElementById("mensagem_vazia");
@@ -212,16 +220,14 @@ function renderizarOcorrencias(ocorrencias) {
         linha.style.cursor = "pointer";
 
         if (Number(item.idOcorrencia) === Number(ocorrenciaSelecionada)) {
-            linha.style.backgroundColor = "#edf1ff";
+            linha.classList.add("selecionada");
         }
 
         var prioridade = document.createElement("td");
         var badge = document.createElement("span");
 
-        badge.className = "oc_badge " +
-            (item.prioridade === "P1" ? "prioridade-p1" : "prioridade-p2");
-
-        badge.textContent = item.prioridade;
+        badge.className = "oc_badge " + obterClassePrioridade(item.prioridade);
+        badge.textContent = item.prioridade || "P4";
         prioridade.appendChild(badge);
 
         var servidor = document.createElement("td");
@@ -297,10 +303,11 @@ function renderizarDetalhe(dados) {
         o.servidor;
 
     var badge = document.getElementById("detalhe_prioridade");
+    var prioDetalhe = o.prioridade ||
+        (o.gravidade === "Crítico" ? "P1" : (o.gravidade === "Alerta" ? "P2" : "P3"));
 
-    badge.textContent = o.gravidade === "Crítico" ? "P1" : "P2";
-    badge.className = "oc_badge " +
-        (o.gravidade === "Crítico" ? "prioridade-p1" : "prioridade-p2");
+    badge.textContent = prioDetalhe;
+    badge.className = "oc_badge " + obterClassePrioridade(prioDetalhe);
 
     document.getElementById("detalhe_cpu").textContent =
         formatarMetrica(m.cpu, "%");
@@ -324,169 +331,4 @@ function renderizarDetalhe(dados) {
         o.descricao || "Sem justificativa cadastrada.";
 
     preencherLista("detalhe_causas", dados.causas);
-    preencherLista("detalhe_recomendacoes", dados.recomendacoes);
-
-    var historico = document.getElementById("detalhe_historico");
-
-    if (dados.historico.length === 0) {
-        historico.textContent = "Sem alterações registradas.";
-    } else {
-        historico.textContent = dados.historico.map(function (evento) {
-            return formatarData(evento.dt_hr) + " — " +
-                evento.descricao;
-        }).join("\n");
-    }
-
-    var selectResponsavel =
-        document.getElementById("responsavel_ocorrencia");
-
-    var idResponsavel = "";
-
-    if (o.responsavel) {
-        var opcao = Array.from(selectResponsavel.options).find(
-            function (item) {
-                return item.textContent === o.responsavel;
-            }
-        );
-
-        if (opcao) {
-            idResponsavel = opcao.value;
-        }
-    }
-
-    selectResponsavel.value = idResponsavel;
-}
-
-function preencherLista(id, itens) {
-    var lista = document.getElementById(id);
-
-    lista.innerHTML = "";
-
-    itens.forEach(function (texto) {
-        var item = document.createElement("li");
-        item.textContent = texto;
-        lista.appendChild(item);
-    });
-}
-
-function limparDetalhes() {
-    document.getElementById("detalhe_servidor").textContent =
-        "Selecione uma ocorrência";
-
-    document.getElementById("detalhe_prioridade").textContent = "--";
-
-    [
-        "detalhe_cpu",
-        "detalhe_ram",
-        "detalhe_pacotes",
-        "detalhe_latencia",
-        "detalhe_reqs",
-        "detalhe_sla"
-    ].forEach(function (id) {
-        document.getElementById(id).textContent = "--";
-    });
-
-    document.getElementById("detalhe_justificativa").textContent =
-        "Selecione uma linha da tabela para visualizar os detalhes.";
-
-    document.getElementById("detalhe_causas").innerHTML = "";
-    document.getElementById("detalhe_recomendacoes").innerHTML = "";
-
-    document.getElementById("detalhe_historico").textContent =
-        "Sem eventos registrados.";
-
-    document.getElementById("responsavel_ocorrencia").value = "";
-}
-
-function carregarResponsaveis() {
-    requisicao(API + "/usuarios/" + idEmpresa, "GET")
-        .then(function (usuarios) {
-            var select = document.getElementById("responsavel_ocorrencia");
-
-            select.innerHTML =
-                '<option value="">Responsável ▾</option>';
-
-            usuarios.forEach(function (usuario) {
-                var option = document.createElement("option");
-
-                option.value = usuario.id;
-                option.textContent = usuario.nome;
-
-                select.appendChild(option);
-            });
-        })
-        .catch(function (erro) {
-            console.error(erro);
-        });
-}
-
-function alterarStatus(status) {
-    if (!ocorrenciaSelecionada) {
-        mostrarFeedback("Selecione uma ocorrência primeiro.");
-        return;
-    }
-
-    requisicao(
-        API + "/status/" + idEmpresa + "/" + ocorrenciaSelecionada,
-        "PUT",
-        { status: status }
-    )
-        .then(function (resposta) {
-            mostrarFeedback(resposta.mensagem);
-            carregarOcorrencias();
-        })
-        .catch(function (erro) {
-            mostrarFeedback(erro.message);
-        });
-}
-
-function alterarResponsavel(idUsuario) {
-    if (!ocorrenciaSelecionada) {
-        mostrarFeedback("Selecione uma ocorrência primeiro.");
-        return;
-    }
-
-    requisicao(
-        API + "/responsavel/" + idEmpresa + "/" + ocorrenciaSelecionada,
-        "PUT",
-        { idUsuario: idUsuario }
-    )
-        .then(function (resposta) {
-            mostrarFeedback(resposta.mensagem);
-            carregarDetalhe(ocorrenciaSelecionada);
-        })
-        .catch(function (erro) {
-            mostrarFeedback(erro.message);
-        });
-}
-
-function mostrarFeedback(mensagem) {
-    var feedback = document.getElementById("feedback_acao");
-
-    feedback.textContent = mensagem;
-
-    setTimeout(function () {
-        feedback.textContent = "";
-    }, 4000);
-}
-
-function formatarMetrica(valor, unidade) {
-    if (valor === null || valor === undefined) {
-        return "--";
-    }
-
-    return Number(valor).toFixed(2) + unidade;
-}
-
-function formatarData(data) {
-    if (!data) return "--";
-
-    var dataTratada = String(data).replace(" ", "T");
-    var dataObj = new Date(dataTratada);
-
-    if (isNaN(dataObj.getTime())) {
-        return data;
-    }
-
-    return dataObj.toLocaleString("pt-BR");
 }
