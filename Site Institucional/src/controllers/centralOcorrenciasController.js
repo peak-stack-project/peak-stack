@@ -1,4 +1,3 @@
-
 var ocorrenciaModel = require("../models/centralOcorrenciasModel");
 
 function validarIds(req, res) {
@@ -186,6 +185,7 @@ function detalhe(req, res) {
 
 function alterarStatus(req, res) {
     var ids = validarIds(req, res);
+
     if (!ids) return;
 
     var status = req.body.status;
@@ -193,18 +193,28 @@ function alterarStatus(req, res) {
 
     if (status === "Pendente") {
         consciente = 0;
-    } else if (status === "Reconhecida" || status === "Em investigação") {
+    } else if (
+        status === "Reconhecida" ||
+        status === "Em investigação"
+    ) {
         consciente = 1;
     } else if (status === "Resolvida") {
         consciente = 2;
     } else {
-        return res.status(400).json({ mensagem: "Status inválido." });
+        return res.status(400).json({
+            mensagem: "Status inválido. Utilize Pendente, Em investigação ou Resolvida."
+        });
     }
 
-    ocorrenciaModel.buscarOcorrencia(ids.idEmpresa, ids.idOcorrencia)
+    ocorrenciaModel.buscarOcorrencia(
+        ids.idEmpresa,
+        ids.idOcorrencia
+    )
         .then(function (resultado) {
             if (resultado.length === 0) {
-                return res.status(404).json({ mensagem: "Ocorrência não encontrada." });
+                return res.status(404).json({
+                    mensagem: "Ocorrência não encontrada."
+                });
             }
 
             return ocorrenciaModel.atualizarReconhecimento(
@@ -219,26 +229,57 @@ function alterarStatus(req, res) {
             });
         })
         .catch(function (erro) {
-            res.status(500).json({ mensagem: "Erro ao atualizar status.", erro: String(erro) });
+            console.log(erro);
+
+            res.status(500).json({
+                mensagem: "Erro ao atualizar o status.",
+                erro: erro.sqlMessage || String(erro)
+            });
         });
 }
 
 function usuarios(req, res) {
     var ids = validarIds(req, res);
+
     if (!ids) return;
 
     ocorrenciaModel.listarUsuarios(ids.idEmpresa)
-        .then(function (resultado) { res.json(resultado); })
-        .catch(function (erro) { res.status(500).json({ mensagem: "Erro ao listar usuários.", erro: String(erro) }); });
+        .then(function (resultado) {
+            res.json(resultado);
+        })
+        .catch(function (erro) {
+            console.log(erro);
+
+            res.status(500).json({
+                mensagem: "Erro ao listar usuários.",
+                erro: erro.sqlMessage || String(erro)
+            });
+        });
 }
 
 function alterarResponsavel(req, res) {
     var ids = validarIds(req, res);
+
     if (!ids) return;
 
-    ocorrenciaModel.atualizarReconhecimento(ids.idEmpresa, ids.idOcorrencia, 1)
-        .then(function () { res.json({ mensagem: "Responsável atribuído com sucesso." }); })
-        .catch(function (erro) { res.status(500).json({ mensagem: "Erro ao atribuir responsável.", erro: String(erro) }); });
+    ocorrenciaModel.atualizarReconhecimento(
+        ids.idEmpresa,
+        ids.idOcorrencia,
+        1
+    )
+        .then(function () {
+            res.json({
+                mensagem: "Responsável atribuído e ocorrência colocada em investigação."
+            });
+        })
+        .catch(function (erro) {
+            console.log(erro);
+
+            res.status(500).json({
+                mensagem: "Erro ao atribuir responsável.",
+                erro: erro.sqlMessage || String(erro)
+            });
+        });
 }
 
 module.exports = {
