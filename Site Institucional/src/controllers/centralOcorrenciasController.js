@@ -1,3 +1,6 @@
+var { execFile } = require("child_process");
+var fs = require("fs");
+var path = require("path");
 var ocorrenciaModel = require("../models/centralOcorrenciasModel");
 
 function validarIds(req, res) {
@@ -167,9 +170,7 @@ function detalhe(req, res) {
                         cpu: ocorrencia.cpu,
                         ram: ocorrencia.ram,
                         pacotes: ocorrencia.pacotes,
-                        latencia: ocorrencia.latencia,
-                        reqs: null,
-                        sla: null
+                        latencia: ocorrencia.latencia
                     },
 
                     causas: sugestoes.causas,
@@ -287,10 +288,71 @@ function alterarResponsavel(req, res) {
         });
 }
 
+var PRIORIDADES_VALIDAS = ["Todas", "P1", "P2", "P3", "P4"];
+var SITUACOES_VALIDAS = ["Todas", "Pendente", "Em investigação", "Reconhecida", "Resolvida"];
+
+function enviarRelatorioSlack(req, res) {
+    var ids = validarIds(req, res);
+
+    if (!ids) return;
+
+    var corpo = req.body || {};
+    var args = ["--empresa", String(ids.idEmpresa)];
+
+    if (corpo.idOcorrencia && Number.isInteger(Number(corpo.idOcorrencia)) && Number(corpo.idOcorrencia) > 0) {
+        args.push("--ocorrencia", String(Number(corpo.idOcorrencia)));
+    }
+
+    if (corpo.idMaquina && Number.isInteger(Number(corpo.idMaquina)) && Number(corpo.idMaquina) > 0) {
+        args.push("--maquina", String(Number(corpo.idMaquina)));
+    }
+
+    if (PRIORIDADES_VALIDAS.indexOf(corpo.prioridade) !== -1) {
+        args.push("--prioridade", corpo.prioridade);
+    }
+
+    if (SITUACOES_VALIDAS.indexOf(corpo.situacao) !== -1) {
+        args.push("--situacao", corpo.situacao);
+    }
+
+    var pastaPython = path.join(__dirname, "../../../Python");
+    var script = path.join(pastaPython, "relatorio_ocorrencias.py");
+    var candidatos = [
+        path.join(pastaPython, "venv/Scripts/python.exe"),
+        path.join(pastaPython, "venv/bin/python3"),
+        path.join(pastaPython, "venv/bin/python")
+    ];
+    var python = candidatos.find(function (p) { return fs.existsSync(p); }) ||
+        (process.platform === "win32" ? "python" : "python3");
+
+    execFile(
+        python,
+        [script].concat(args),
+        { env: Object.assign({}, process.env, { PYTHONIOENCODING: "utf-8" }), timeout: 60000 },
+        function (erro, stdout, stderr) {
+            if (erro) {
+                console.log("Erro ao gerar/enviar o relatório de ocorrências:", stderr || erro.message);
+                var semDados = erro.code === 2;
+                return res.status(semDados ? 404 : 500).json({
+                    mensagem: semDados
+                        ? "Nenhum servidor ou ocorrência encontrado para gerar o relatório."
+                        : "Não foi possível enviar o relatório para o Slack."
+                });
+            }
+
+            console.log(stdout);
+            res.status(200).json({
+                mensagem: "Relatório enviado para o Slack com sucesso!"
+            });
+        }
+    );
+}
+
 module.exports = {
     listar,
     detalhe,
     alterarStatus,
     usuarios,
-    alterarResponsavel
+    alterarResponsavel,
+    enviarRelatorioSlack
 };

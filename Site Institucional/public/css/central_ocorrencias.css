@@ -36,7 +36,7 @@
 .corpo_ocorrencias {
     background: var(--oc-bg);
     color: var(--oc-text);
-    min-width: 1040px;
+    min-width: 0;
     font-family: "Inter", Arial, sans-serif;
 }
 
@@ -228,9 +228,9 @@
 
 .oc_conteudo {
     display: grid;
-    grid-template-columns: minmax(0, 1.2fr) minmax(400px, 1fr);
+    grid-template-columns: minmax(0, 1.15fr) minmax(320px, 0.85fr);
     gap: 14px;
-    align-items: stretch;
+    align-items: start;
     min-height: 0;
 }
 
@@ -274,7 +274,7 @@
 
 .oc_tabela_scroll {
     max-height: 460px;
-    overflow-x: auto;
+    overflow-x: hidden;
     overflow-y: auto;
     padding-right: 4px;
 }
@@ -295,6 +295,7 @@
 
 .oc_tabela {
     width: 100%;
+    table-layout: fixed;
     border-collapse: collapse;
     font-size: 11px;
     text-align: left;
@@ -311,15 +312,40 @@
     font-weight: 600;
     letter-spacing: .4px;
     text-transform: uppercase;
-    padding: 13px 9px;
+    padding: 11px 6px;
     white-space: nowrap;
 }
 
 .oc_tabela td {
-    padding: 13px 9px;
+    padding: 11px 6px;
     border-top: 1px solid #eef1f6;
     color: #52617d;
+    white-space: normal;
+    word-break: break-word;
+    vertical-align: middle;
+    line-height: 1.35;
+}
+
+.oc_tabela th:nth-child(1),
+.oc_tabela td:nth-child(1) {
+    width: 48px;
     white-space: nowrap;
+}
+
+.oc_tabela th:nth-child(2),
+.oc_tabela td:nth-child(2) {
+    width: 96px;
+}
+
+.oc_tabela th:nth-child(4),
+.oc_tabela td:nth-child(4) {
+    width: 82px;
+}
+
+.oc_tabela th:nth-child(5),
+.oc_tabela td:nth-child(5) {
+    width: 82px;
+    font-size: 10px;
 }
 
 .oc_tabela tbody tr {
@@ -416,7 +442,7 @@
 
 .oc_metricas {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
 }
 
@@ -489,12 +515,19 @@
 }
 
 .oc_select_acao,
-.oc_botao {
+.oc_acoes .oc_botao {
     width: 100%;
     min-width: 0;
     min-height: 40px;
     text-align: center;
     border-radius: 8px;
+}
+
+.oc_botao_relatorio {
+    width: auto;
+    min-height: 38px;
+    padding: 0 16px;
+    white-space: nowrap;
 }
 
 .oc_botao {
@@ -535,10 +568,19 @@
 }
 
 .oc_feedback {
-    min-height: 16px;
-    margin-top: 8px;
+    min-height: 0;
+    margin-top: -6px;
     color: var(--oc-green);
     font-size: 11px;
+    font-weight: 600;
+}
+
+.oc_feedback:empty {
+    display: none;
+}
+
+.oc_feedback.erro {
+    color: var(--oc-red);
 }
 
 /* ---------- Acessibilidade ---------- */
