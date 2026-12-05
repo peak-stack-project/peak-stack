@@ -230,7 +230,8 @@
     display: grid;
     grid-template-columns: minmax(0, 1.15fr) minmax(320px, 0.85fr);
     gap: 14px;
-    align-items: start;
+    align-items: stretch;
+    flex-shrink: 0;
     min-height: 0;
 }
 
@@ -247,6 +248,11 @@
 
 .oc_tabela_card {
     padding: 18px;
+    display: flex;
+    flex-direction: column;
+    height: 0;
+    min-height: 100%;
+    overflow: hidden;
 }
 
 .oc_titulo_secao {
@@ -254,6 +260,7 @@
     justify-content: space-between;
     align-items: center;
     gap: 10px;
+    flex-shrink: 0;
     margin-bottom: 14px;
 }
 
@@ -273,7 +280,8 @@
 /* ---------- Tabela e Scroll ---------- */
 
 .oc_tabela_scroll {
-    max-height: 460px;
+    flex: 1 1 0;
+    min-height: 0;
     overflow-x: hidden;
     overflow-y: auto;
     padding-right: 4px;
@@ -612,11 +620,23 @@
     }
 
     .oc_conteudo {
-grid-template-columns: minmax(0, 1fr);
-}
-.oc_detalhe_card {
-max-width: none;
-}
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .oc_tabela_card {
+        height: auto;
+        min-height: 0;
+        overflow: visible;
+    }
+
+    .oc_tabela_scroll {
+        flex: none;
+        max-height: 400px;
+    }
+
+    .oc_detalhe_card {
+        max-width: none;
+    }
 }
 @media (max-width: 760px) {
 .corpo_ocorrencias {
