@@ -12,7 +12,7 @@ RUN npm install --omit=dev
 COPY ["Site Institucional/app.js", "./"]
 COPY ["Site Institucional/public", "./public"]
 COPY ["Site Institucional/src", "./src"]
-COPY Python/relatorio_custos.py Python/relatorio_ram.py Python/relatorio_ocorrencias.py /app/Python/
+COPY Python/relatorio_custos.py Python/relatorio_ram.py Python/relatorio_ocorrencias.py Python/relatorio_disco.py Python/relatorio_cpu.py /app/Python/
 RUN python3 -m venv /app/Python/venv \
     && /app/Python/venv/bin/pip install --no-cache-dir mysql-connector-python slack-sdk python-dotenv fpdf2 \
     && chown -R node:node /app/Python
