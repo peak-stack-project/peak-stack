@@ -190,11 +190,12 @@ function diaValidoParaPrevisao(dia, incluirRede, hoje) {
 function prever(diarios, incluirRede, agora = new Date()) {
     const hoje = agora.toISOString().slice(0, 10);
     const completos = diarios.filter(dia => diaValidoParaPrevisao(dia, incluirRede, hoje));
-    if (completos.length < 7) return {
+    if (completos.length === 0) return {
         estado: "historico_insuficiente", dias_validos: completos.length,
-        mensagem: incluirRede ? "Aguardando 7 dias encerrados com cobertura suficiente de EC2, EBS e Rede." :
-            "São necessários pelo menos 7 dias encerrados com 99% de cobertura e sem trechos inválidos. Dias incompletos não entram na regressão."
+        mensagem: incluirRede ? "Aguardando um dia encerrado com cobertura suficiente de EC2, EBS e Rede." :
+            "É necessário um dia encerrado com pelo menos 99% de cobertura e sem trechos inválidos."
     };
+    const diaUnico = completos.length === 1;
     const origem = Date.parse(`${completos[0].dia}T00:00:00Z`);
     const pontos = completos.map(diaRegistrado => ({
         diasDesdeInicio: (Date.parse(`${diaRegistrado.dia}T00:00:00Z`) - origem) / DIA,
@@ -205,7 +206,7 @@ function prever(diarios, incluirRede, agora = new Date()) {
     const mediaCustos = pontos.reduce((soma, ponto) => soma + ponto.custoDiario, 0) / pontos.length;
     const variancia = pontos.reduce((soma, ponto) => soma + (ponto.diasDesdeInicio - mediaDias) ** 2, 0);
     const covariancia = pontos.reduce((soma, ponto) => soma + (ponto.diasDesdeInicio - mediaDias) * (ponto.custoDiario - mediaCustos), 0);
-    const inclinacao = covariancia / variancia;
+    const inclinacao = diaUnico ? 0 : covariancia / variancia;
     const intercepto = mediaCustos - inclinacao * mediaDias;
     const estimar = data => Math.max(0, intercepto + inclinacao * ((data - origem) / DIA));
     const somaTotal = pontos.reduce((soma, ponto) => soma + (ponto.custoDiario - mediaCustos) ** 2, 0);
@@ -238,12 +239,15 @@ function prever(diarios, incluirRede, agora = new Date()) {
     return {
         estado: "disponivel", mes: new Date(inicio).toISOString().slice(0, 7),
         total: total.toFixed(12), serie, serie_antes_do_mes: serieAntesDoMes, dias_validos: completos.length,
-        inclinacao_diaria: inclinacao, r2: somaTotal < 1e-20 ? 1 : Math.max(0, 1 - somaErro / somaTotal),
-        tendencia: direcao(variacao ?? variacaoDiaria),
-        comparacao: variacao === null
+        metodo: diaUnico ? "custo_diario_constante" : "regressao_linear",
+        inclinacao_diaria: diaUnico ? null : inclinacao,
+        r2: diaUnico ? null : (somaTotal < 1e-20 ? 1 : Math.max(0, 1 - somaErro / somaTotal)),
+        tendencia: diaUnico ? "Indeterminada" : direcao(variacao ?? variacaoDiaria),
+        comparacao: diaUnico ? "Um único dia válido. São necessários dois dias para estimar a tendência." : variacao === null
             ? "Tendência diária da regressão; ainda não há mês encerrado completo para comparar totais."
             : `${variacao.toFixed(2)}% em relação a ${inicioRef.slice(0, 7)} (mês encerrado de referência).`,
-        mensagem: `Regressão sobre ${completos.length} dias com pelo menos 99% de cobertura, normalizados para 24h. Datas UTC. Previsões negativas são limitadas a zero; variações abaixo de 1% são consideradas estáveis.`
+        mensagem: diaUnico ? "Projeção constante com base no custo do único dia válido, normalizado para 24h." :
+            `Regressão sobre ${completos.length} dias com pelo menos 99% de cobertura, normalizados para 24h. Datas UTC. Previsões negativas são limitadas a zero; variações abaixo de 1% são consideradas estáveis.`
     };
 }
 

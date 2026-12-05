@@ -152,7 +152,7 @@ if previsao.get("estado") == "disponivel":
         texto(474, previsao["comparacao"], 9)
 else:
     texto(505, "Previsão indisponível: histórico insuficiente.")
-texto(489, f"Dias válidos no histórico: {previsao.get('dias_validos', 0)} (mínimo de 7)")
+texto(489, f"Dias válidos no histórico: {previsao.get('dias_validos', 0)} (mínimo de 1)")
 
 texto(430, "Histórico diário e projeção (USD)", 13, True)
 texto(416, "Últimos 30 dias encerrados e dia atual (UTC). Custos parciais aparecem como pontos.", 9)
@@ -185,7 +185,10 @@ texto(139, f"Consulta das tarifas: {horario_utc(custos.get('tarifas_consultadas_
 texto(112, "Como interpretar os valores", 11, True)
 texto(96, "Estimativas dos intervalos observados, sem desconto de créditos AWS.", 9)
 texto(83, "Lacunas de coleta não representam custo zero. Rede considera a transferência de saída estimada.", 9)
-texto(70, "A previsão usa regressão linear sobre dias válidos e cobre o próximo mês completo.", 9)
+if previsao.get("metodo") == "custo_diario_constante":
+    texto(70, "A projeção repete o custo de um dia válido ao longo do próximo mês.", 9)
+else:
+    texto(70, "A regressão linear usa dois ou mais dias válidos e cobre o próximo mês completo.", 9)
 texto(46, f"Gerado em {horario_utc(painel['atualizado_em'])}", 9)
 pdf.showPage()
 pdf.save()

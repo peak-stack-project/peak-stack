@@ -59,7 +59,7 @@ function prepararGraficos() {
     if (!graficoPrevisao) graficoPrevisao = new Chart(document.getElementById('graficoPrevisao'), {
         type: 'line', data: { labels: [], datasets: [
             { label: 'Histórico de dias encerrados', data: [], borderColor: '#3977d4', pointRadius: 2, spanGaps: false },
-            { label: 'Previsão por regressão linear', data: [], borderColor: '#f2ad19', borderDash: [6, 4], pointRadius: 2, spanGaps: false }
+            { label: 'Previsão', data: [], borderColor: '#f2ad19', borderDash: [6, 4], pointRadius: 2, spanGaps: false }
         ] }, options: opcoes
     });
     return true;
@@ -68,9 +68,10 @@ function prepararGraficos() {
 function limparCustos() {
     for (const id of ['custoAcumulado', 'tempoExecucao', 'previsaoProximoMes', 'tendenciaCustos']) texto(id, null);
     texto('mesPrevisto', 'Aguardando histórico diário suficiente');
-    texto('comparacaoPrevisao', 'Aguardando regressão linear');
+    texto('comparacaoPrevisao', 'Aguardando histórico para estimar a tendência');
     texto('statusGraficoComponentes', 'Aguardando custos.');
     texto('statusPrevisao', 'Aguardando previsão.');
+    texto('metodoPrevisao', 'Projeção de custos');
     for (const grafico of [graficoBarras, graficoPrevisao]) {
         if (!grafico) continue;
         grafico.data.labels = grafico === graficoBarras ? ['Rede'] : [];
@@ -95,13 +96,15 @@ function renderizarCustos(custos) {
     const statusCustos = custos.total == null ? 'Aguardando custos.' : 'Custos atualizados.';
     texto('statusGraficoComponentes', calculoIndisponivel ? 'Atualização falhou. Exibindo custos salvos.' : statusCustos);
     const previsao = custos.previsao;
+    const projecaoConstante = previsao?.metodo === 'custo_diario_constante';
     if (previsao?.estado === 'disponivel') {
         texto('previsaoProximoMes', moeda(converterValor(previsao.total), true));
         texto('mesPrevisto', `${previsao.mes} · mês completo previsto (UTC)`);
         texto('tendenciaCustos', previsao.tendencia);
         texto('comparacaoPrevisao', previsao.comparacao);
         texto('baseComparacaoPrevisao', previsao.comparacao);
-        texto('statusPrevisao', 'Previsão calculada.');
+        texto('metodoPrevisao', projecaoConstante ? 'Projeção constante' : 'Regressão linear');
+        texto('statusPrevisao', projecaoConstante ? 'Projeção baseada em um dia válido.' : 'Previsão calculada.');
     } else {
         texto('statusPrevisao', 'Histórico insuficiente para previsão.');
     }
@@ -128,6 +131,8 @@ function renderizarCustos(custos) {
         }
     }
     graficoPrevisao.data.labels = labels;
+    graficoPrevisao.data.datasets[1].label = projecaoConstante ? 'Projeção constante' :
+        previsao?.estado === 'disponivel' ? 'Previsão por regressão linear' : 'Previsão';
     graficoPrevisao.data.datasets[0].data = labels.map(dia => historico.get(dia) ?? null);
     graficoPrevisao.data.datasets[1].data = labels.map(dia => futuro.get(dia) ?? null);
     graficoPrevisao.update('none');
