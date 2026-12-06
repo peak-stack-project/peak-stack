@@ -325,28 +325,7 @@ function desenharCardKpiPdf(doc, x, y, w, h, corDestaque, rotulo, valor, detalhe
     doc.text(linhasDet[0] || "", x + 5, y + 20.5);
 }
 
-function gerarRelatorioPdf() {
-    if (!idEmpresa) {
-        alert("Empresa não identificada na sessão. Faça login novamente.");
-        return;
-    }
-    if (!window.jspdf || !window.jspdf.jsPDF) {
-        alert("Biblioteca de PDF não carregou. Recarregue a página e tente novamente.");
-        return;
-    }
-
-    var btn = document.getElementById("btn_relatorio_pdf");
-    if (btn) {
-        btn.disabled = true;
-        btn.textContent = "Gerando PDF...";
-    }
-
-    fetch(`/dashboard/seguranca/${idEmpresa}/relatorio`)
-        .then(function (r) {
-            if (!r.ok) throw new Error("HTTP " + r.status);
-            return r.json();
-        })
-        .then(function (dados) {
+function montarDocumentoRelatorioPdf(dados) {
             var jsPDF = window.jspdf.jsPDF;
             var doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
             var resumo = dados.resumo || {};
@@ -645,7 +624,56 @@ function gerarRelatorioPdf() {
             var nomeArquivo = "relatorio_seguranca_rede_" +
                 agora.getFullYear() + "-" + pad(agora.getMonth() + 1) + "-" + pad(agora.getDate()) +
                 "_" + pad(agora.getHours()) + "h" + pad(agora.getMinutes()) + ".pdf";
-            doc.save(nomeArquivo);
+
+            var comentarioSlack =
+                "Relatório de Segurança de Rede — Últimas 24h (" + (dados.empresa || "PeakStack") + ")\n" +
+                "• Pico de conexões: " + numero(resumo.picoConexoes) + " (média: " + numero(resumo.mediaConexoes) + ") | Pico SYN_RECV: " + numero(resumo.picoSyn) + "\n" +
+                "• Portas abertas: " + numero(resumo.portasAbertasAtuais) + " (+" + numero(resumo.portasNovas24h) + " novas) | Alertas: " + numero(resumo.totalAlertas) + " | Críticos: " + numero(resumo.totalCriticos) + " | Anomalias: " + numero(resumo.minutosAnomalos) + " min";
+
+            return {
+                doc: doc,
+                nomeArquivo: nomeArquivo,
+                comentarioSlack: comentarioSlack
+            };
+}
+
+function mostrarStatusSlack(texto, classe) {
+    var el = document.getElementById("status_relatorio_slack");
+    if (!el) return;
+    el.textContent = texto || "";
+    el.className = "status_relatorio_slack" + (classe ? " " + classe : "");
+}
+
+function validarPreCondicoesPdf() {
+    if (!idEmpresa) {
+        alert("Empresa não identificada na sessão. Faça login novamente.");
+        return false;
+    }
+    if (!window.jspdf || !window.jspdf.jsPDF) {
+        alert("Biblioteca de PDF não carregou. Recarregue a página e tente novamente.");
+        return false;
+    }
+    return true;
+}
+
+function gerarRelatorioPdf() {
+    if (!validarPreCondicoesPdf()) return;
+
+    var btn = document.getElementById("btn_relatorio_pdf");
+    var textoOriginal = btn ? btn.textContent : "Baixar PDF (24h)";
+    if (btn) {
+        btn.disabled = true;
+        btn.textContent = "Gerando PDF...";
+    }
+
+    fetch(`/dashboard/seguranca/${idEmpresa}/relatorio`)
+        .then(function (r) {
+            if (!r.ok) throw new Error("HTTP " + r.status);
+            return r.json();
+        })
+        .then(function (dados) {
+            var resultado = montarDocumentoRelatorioPdf(dados);
+            resultado.doc.save(resultado.nomeArquivo);
         })
         .catch(function (erro) {
             console.log("Erro ao gerar relatório PDF:", erro);
@@ -654,14 +682,78 @@ function gerarRelatorioPdf() {
         .finally(function () {
             if (btn) {
                 btn.disabled = false;
-                btn.textContent = "Baixar Relatório (24h)";
+                btn.textContent = textoOriginal;
             }
+        });
+}
+
+function enviarRelatorioSlack() {
+    if (!validarPreCondicoesPdf()) return;
+
+    var btn = document.getElementById("btn_relatorio_slack");
+    var textoOriginal = "Enviar relatório no Slack";
+    if (btn) {
+        btn.disabled = true;
+        btn.textContent = "Enviando...";
+    }
+    mostrarStatusSlack("", "");
+
+    fetch(`/dashboard/seguranca/${idEmpresa}/relatorio`)
+        .then(function (r) {
+            if (!r.ok) throw new Error("HTTP " + r.status);
+            return r.json();
+        })
+        .then(function (dados) {
+            var resultado = montarDocumentoRelatorioPdf(dados);
+            var pdfBlob = resultado.doc.output("blob");
+
+            return fetch(`/dashboard/seguranca/${idEmpresa}/relatorio/slack`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/pdf",
+                    "X-Relatorio-Arquivo": encodeURIComponent(resultado.nomeArquivo),
+                    "X-Relatorio-Comentario": encodeURIComponent(resultado.comentarioSlack)
+                },
+                body: pdfBlob
+            });
+        })
+        .then(function (resp) {
+            return resp.json().catch(function () { return {}; }).then(function (json) {
+                return { ok: resp.ok, json: json };
+            });
+        })
+        .then(function (r) {
+            if (r.ok) {
+                if (btn) btn.textContent = "Enviado no Slack ✓";
+                mostrarStatusSlack("Relatório enviado para o Slack!", "sucesso");
+            } else {
+                if (btn) btn.textContent = "Erro ao enviar";
+                mostrarStatusSlack(r.json.mensagem || "Não foi possível enviar o relatório.", "erro");
+            }
+        })
+        .catch(function (erro) {
+            console.log("Erro ao enviar relatório para o Slack:", erro);
+            if (btn) btn.textContent = "Erro ao enviar";
+            mostrarStatusSlack("Erro ao enviar o relatório para o Slack.", "erro");
+        })
+        .finally(function () {
+            setTimeout(function () {
+                if (btn) {
+                    btn.textContent = textoOriginal;
+                    btn.disabled = false;
+                }
+            }, 3500);
         });
 }
 
 var btnRelatorioPdf = document.getElementById("btn_relatorio_pdf");
 if (btnRelatorioPdf) {
     btnRelatorioPdf.addEventListener("click", gerarRelatorioPdf);
+}
+
+var btnRelatorioSlack = document.getElementById("btn_relatorio_slack");
+if (btnRelatorioSlack) {
+    btnRelatorioSlack.addEventListener("click", enviarRelatorioSlack);
 }
 
 carregarDashboard();

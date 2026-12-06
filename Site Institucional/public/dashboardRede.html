@@ -21,30 +21,68 @@
             gap: 16px;
         }
 
+        .acoes_relatorio_rede {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .btn_relatorio_slack,
         .btn_relatorio_pdf {
             display: inline-flex;
             align-items: center;
             gap: 8px;
-            padding: 10px 18px;
-            border: none;
+            padding: 10px 16px;
             border-radius: 10px;
-            background: #0F1F3D;
-            color: #ffffff;
             font-size: 13px;
             font-weight: 600;
             cursor: pointer;
-            transition: background 0.2s ease, transform 0.15s ease;
+            transition: background 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+        }
+
+        .btn_relatorio_slack {
+            border: none;
+            background: #0F1F3D;
+            color: #ffffff;
             box-shadow: 0 4px 12px rgba(15, 31, 61, 0.16);
         }
 
-        .btn_relatorio_pdf:hover:not(:disabled) {
+        .btn_relatorio_slack:hover:not(:disabled) {
             background: #2b65ca;
             transform: translateY(-1px);
         }
 
+        .btn_relatorio_pdf {
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            color: #0F1F3D;
+        }
+
+        .btn_relatorio_pdf:hover:not(:disabled) {
+            background: #edf1ff;
+            border-color: #2b65ca;
+            transform: translateY(-1px);
+        }
+
+        .btn_relatorio_slack:disabled,
         .btn_relatorio_pdf:disabled {
             opacity: 0.65;
             cursor: wait;
+        }
+
+        .status_relatorio_slack {
+            font-size: 12px;
+            font-weight: 500;
+            color: #52617d;
+        }
+
+        .status_relatorio_slack.erro {
+            color: #dc2626;
+        }
+
+        .status_relatorio_slack.sucesso {
+            color: #15803d;
         }
     </style>
 </head>
@@ -90,9 +128,17 @@
                 <h1>Segurança de Rede</h1>
             </div>
 
-            <button type="button" class="btn_relatorio_pdf" id="btn_relatorio_pdf">
-                Baixar Relatório (24h)
-            </button>
+            <div class="acoes_relatorio_rede">
+                <span class="status_relatorio_slack" id="status_relatorio_slack" role="status"></span>
+                <button type="button" class="btn_relatorio_pdf" id="btn_relatorio_pdf"
+                    title="Baixa o relatório PDF das últimas 24 horas">
+                    Baixar PDF (24h)
+                </button>
+                <button type="button" class="btn_relatorio_slack" id="btn_relatorio_slack"
+                    title="Gera o relatório PDF das últimas 24 horas e envia no Slack">
+                    Enviar relatório no Slack
+                </button>
+            </div>
 
         </header>
 

@@ -356,6 +356,19 @@ function eventosRede24h(idEmpresa) {
     return database.executar(instrucaoSql);
 }
 
+// Canal Slack configurado para a empresa na tabela slack.
+function canalSlackDaEmpresa(idEmpresa) {
+    var instrucaoSql = `
+        SELECT canal
+        FROM slack
+        WHERE fk_empresa = ${idEmpresa}
+          AND canal IS NOT NULL
+          AND TRIM(canal) <> ''
+        LIMIT 1;
+    `;
+    return database.executar(instrucaoSql);
+}
+
 module.exports = {
     ultimasLeituras,
     serieHoraria,
@@ -369,5 +382,6 @@ module.exports = {
     eventosRedeRecentes,
     resumoServidoresRede24h,
     resumoPorMinutoRede24h,
-    eventosRede24h
+    eventosRede24h,
+    canalSlackDaEmpresa
 };

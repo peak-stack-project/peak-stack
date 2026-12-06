@@ -1,3 +1,5 @@
+var fs = require("fs");
+var path = require("path");
 var dashboardModel = require("../models/dashboardRedeModel");
 var maquinasModel = require("../models/maquinasModel");
 
@@ -633,4 +635,160 @@ function relatorioSeguranca(req, res) {
     });
 }
 
-module.exports = { visaoGeral, detalheMaquina, seguranca, relatorioSeguranca };
+function lerEnvPythonFallback() {
+    var valores = {};
+    try {
+        var caminho = path.join(__dirname, "../../../Python/.env");
+        if (!fs.existsSync(caminho)) return valores;
+        var conteudo = fs.readFileSync(caminho, "utf8");
+        conteudo.split(/\r?\n/).forEach(function (linha) {
+            var limpa = linha.trim();
+            if (!limpa || limpa.startsWith("#")) return;
+            var idx = limpa.indexOf("=");
+            if (idx === -1) return;
+            var chave = limpa.slice(0, idx).trim();
+            var valor = limpa.slice(idx + 1).trim().replace(/^['"]|['"]$/g, "");
+            valores[chave] = valor;
+        });
+    } catch (e) {
+        console.log("[Rede] Não foi possível ler Python/.env:", e.message);
+    }
+    return valores;
+}
+
+function obterConfigSlackEnv() {
+    var fallback = lerEnvPythonFallback();
+    var token = (process.env.SLACK_BOT_TOKEN || process.env.SLACK_TOKEN || fallback.SLACK_BOT_TOKEN || fallback.SLACK_TOKEN || "").trim();
+    var canal = (process.env.SLACK_CHANNEL || fallback.SLACK_CHANNEL || "").trim();
+    return { token: token, canal: canal };
+}
+
+async function resolverCanalSlack(canalBruto, token, signal) {
+    var limpo = String(canalBruto || "").trim();
+    if (!limpo) return null;
+    if (/^[CG][A-Z0-9]+$/.test(limpo)) return limpo;
+
+    var alvo = limpo.replace(/^#/, "").toLowerCase();
+    var resposta = await fetch(
+        "https://slack.com/api/conversations.list?types=public_channel,private_channel&exclude_archived=true&limit=200",
+        {
+            method: "GET",
+            headers: { Authorization: "Bearer " + token },
+            signal: signal
+        }
+    );
+    var dados = await resposta.json();
+    if (!resposta.ok || dados.ok !== true) {
+        throw new Error(dados.error || ("HTTP " + resposta.status));
+    }
+
+    var encontrado = (dados.channels || []).find(function (c) {
+        return String(c.name || "").toLowerCase() === alvo;
+    });
+    return encontrado ? encontrado.id : null;
+}
+
+async function publicarPdfRedeNoSlack(pdfBuffer, nomeArquivo, comentario, token, canalBruto) {
+    var signal = AbortSignal.timeout(20000);
+    var canalId = await resolverCanalSlack(canalBruto, token, signal);
+    if (!canalId) {
+        throw new Error("canal_nao_encontrado");
+    }
+
+    var respUploadUrl = await fetch("https://slack.com/api/files.getUploadURLExternal", {
+        method: "POST",
+        headers: {
+            Authorization: "Bearer " + token,
+            "Content-Type": "application/x-www-form-urlencoded"
+        },
+        body: new URLSearchParams({
+            filename: nomeArquivo,
+            length: String(pdfBuffer.length)
+        }),
+        signal: signal
+    });
+    var arquivo = await respUploadUrl.json();
+    if (!respUploadUrl.ok || arquivo.ok !== true) {
+        throw new Error(arquivo.error || ("HTTP " + respUploadUrl.status));
+    }
+    if (!arquivo.file_id || !arquivo.upload_url || !arquivo.upload_url.startsWith("https://")) {
+        throw new Error("upload_url_invalida");
+    }
+
+    var respBinario = await fetch(arquivo.upload_url, {
+        method: "POST",
+        headers: { "Content-Type": "application/octet-stream" },
+        body: pdfBuffer,
+        signal: signal
+    });
+    if (!respBinario.ok) {
+        throw new Error("falha_upload_binario_HTTP_" + respBinario.status);
+    }
+
+    var respComplete = await fetch("https://slack.com/api/files.completeUploadExternal", {
+        method: "POST",
+        headers: {
+            Authorization: "Bearer " + token,
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+            files: [{ id: arquivo.file_id, title: nomeArquivo }],
+            channel_id: canalId,
+            initial_comment: comentario
+        }),
+        signal: signal
+    });
+    var resultado = await respComplete.json();
+    if (!respComplete.ok || resultado.ok !== true) {
+        throw new Error(resultado.error || ("HTTP " + respComplete.status));
+    }
+    return resultado;
+}
+
+async function enviarRelatorioSlack(req, res) {
+    var idEmpresa = Number(req.params.idEmpresa);
+    if (!idEmpresa || isNaN(idEmpresa)) {
+        return res.status(400).json({ mensagem: "O idEmpresa está inválido!" });
+    }
+
+    if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+        return res.status(400).json({ mensagem: "Arquivo PDF vazio ou inválido." });
+    }
+
+    var configEnv = obterConfigSlackEnv();
+    var token = configEnv.token;
+    if (!token) {
+        return res.status(503).json({ mensagem: "Configure SLACK_BOT_TOKEN nas variáveis de ambiente do servidor." });
+    }
+
+    var nomeBruto = req.headers["x-relatorio-arquivo"]
+        ? decodeURIComponent(String(req.headers["x-relatorio-arquivo"]))
+        : "relatorio_seguranca_rede_24h.pdf";
+    var nomeArquivo = nomeBruto.replace(/[^a-zA-Z0-9._-]/g, "_");
+    if (!nomeArquivo.toLowerCase().endsWith(".pdf")) nomeArquivo += ".pdf";
+
+    var comentario = req.headers["x-relatorio-comentario"]
+        ? decodeURIComponent(String(req.headers["x-relatorio-comentario"]))
+        : "Relatório de Segurança de Rede — Últimas 24 horas (PeakStack).";
+
+    try {
+        var linhasCanal = await dashboardModel.canalSlackDaEmpresa(idEmpresa);
+        var canalDb = linhasCanal && linhasCanal.length ? String(linhasCanal[0].canal || "").trim() : "";
+        var canal = canalDb || configEnv.canal;
+
+        if (!canal) {
+            return res.status(503).json({ mensagem: "Cadastre um canal do Slack para a empresa na tabela slack ou defina SLACK_CHANNEL." });
+        }
+
+        await publicarPdfRedeNoSlack(req.body, nomeArquivo, comentario, token, canal);
+        return res.status(200).json({ mensagem: "Relatório enviado para o Slack!" });
+    } catch (erro) {
+        console.error("[Rede] Falha ao enviar relatório ao Slack:", erro.message || erro);
+        var msg = erro.message === "canal_nao_encontrado"
+            ? "Canal do Slack não encontrado. Verifique se o bot foi adicionado ao canal."
+            : "Não foi possível enviar o relatório para o Slack (" + (erro.message || "erro interno") + ").";
+        return res.status(502).json({ mensagem: msg });
+    }
+}
+
+module.exports = { visaoGeral, detalheMaquina, seguranca, relatorioSeguranca, enviarRelatorioSlack };
