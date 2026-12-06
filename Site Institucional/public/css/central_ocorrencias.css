@@ -52,7 +52,7 @@
 
 .corpo_ocorrencias .conteudo_ocorrencias {
     overflow-y: auto;
-    gap: 16px;
+    gap: 12px;
     padding: 10px 20px;
     display: flex;
     flex-direction: column;
@@ -66,7 +66,7 @@
     align-items: center;
     gap: 20px;
     flex-shrink: 0;
-    padding: 18px 22px;
+    padding: 14px 20px;
     background: var(--oc-card);
     border-radius: 15px;
     box-shadow: var(--oc-shadow);
@@ -116,8 +116,8 @@
 }
 
 .oc_kpi {
-    min-height: 80px;
-    padding: 14px 16px;
+    min-height: 70px;
+    padding: 10px 14px;
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -246,7 +246,7 @@
 }
 
 .oc_tabela_card {
-    padding: 18px;
+    padding: 14px 16px;
 }
 
 .oc_titulo_secao {
@@ -254,7 +254,7 @@
     justify-content: space-between;
     align-items: center;
     gap: 10px;
-    margin-bottom: 14px;
+    margin-bottom: 10px;
 }
 
 .oc_titulo_secao h2,
@@ -273,7 +273,7 @@
 /* ---------- Tabela e Scroll ---------- */
 
 .oc_tabela_scroll {
-    max-height: 385px;
+    max-height: 303px;
     overflow-x: hidden;
     overflow-y: auto;
     padding-right: 4px;
@@ -415,7 +415,7 @@
 /* ---------- Detalhes da ocorrência ---------- */
 
 .oc_detalhe_card {
-    padding: 18px;
+    padding: 14px 16px;
 }
 
 .oc_detalhe_topo {
@@ -423,7 +423,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    margin-bottom: 16px;
+    margin-bottom: 10px;
 }
 
 .oc_detalhe_topo > div {
@@ -443,12 +443,12 @@
 .oc_metricas {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
+    gap: 8px;
 }
 
 .oc_metrica {
-    min-height: 72px;
-    padding: 12px;
+    min-height: 52px;
+    padding: 8px 12px;
     background: #F1F5F9;
     border: 1px solid #eef1f6;
     border-radius: 9px;
@@ -458,13 +458,13 @@
     display: block;
     color: var(--oc-muted);
     font-size: 10px;
-    margin-bottom: 4px;
+    margin-bottom: 2px;
 }
 
 .oc_metrica strong {
     color: var(--oc-text);
-    font-size: 20px;
-    line-height: 1.25;
+    font-size: 18px;
+    line-height: 1.2;
 }
 
 .oc_metrica strong.alerta {
@@ -474,21 +474,21 @@
 /* ---------- Informações e recomendações ---------- */
 
 .oc_bloco_detalhe {
-    margin-top: 15px;
+    margin-top: 9px;
 }
 
 .oc_bloco_detalhe h3 {
     color: #172544;
     font-size: 12px;
     font-weight: 700;
-    margin-bottom: 7px;
+    margin-bottom: 4px;
 }
 
 .oc_bloco_detalhe p,
 .oc_bloco_detalhe li {
     color: #71809c;
     font-size: 11px;
-    line-height: 1.5;
+    line-height: 1.35;
 }
 
 .oc_bloco_detalhe ul {
@@ -496,7 +496,7 @@
 }
 
 .oc_bloco_detalhe li {
-    padding: 3px 0;
+    padding: 1px 0;
     color: #52617d;
 }
 
