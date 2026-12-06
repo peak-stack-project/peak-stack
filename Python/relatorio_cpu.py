@@ -62,17 +62,40 @@ def limpar(texto):
 
 def regressao(pontos):
     n = len(pontos)
-    sx = sum(x for x, _ in pontos)
-    sy = sum(y for _, y in pontos)
-    sxx = sum(x * x for x, _ in pontos)
-    sxy = sum(x * y for x, y in pontos)
+
+    sx = sum(x for x, _, _, _ in pontos)
+    sy = sum(y for _, y, _, _ in pontos)
+    sxx = sum(x * x for x, _, _, _ in pontos)
+    sxy = sum(x * y for x, y, _, _ in pontos)
+
     d = n * sxx - sx ** 2
+
     if d == 0:
         return None
+
     a = (n * sxy - sx * sy) / d
     b = (sy - a * sx) / n
-    residuo = sum((y - (a * x + b)) ** 2 for x, y in pontos)
-    return a, b, (math.sqrt(residuo / (n - 2)) if n > 2 else 0)
+
+    soma_desvios = 0
+    total_leituras = 0
+
+    for x, y, qtd, desvio in pontos:
+        previsto_dia = a * x + b
+
+        soma_desvios += (qtd - 1) * (desvio or 0) ** 2
+        soma_desvios += qtd * (y - previsto_dia) ** 2
+
+        total_leituras += qtd
+
+    graus_liberdade = total_leituras - n
+
+    desvio = (
+        math.sqrt(soma_desvios / graus_liberdade)
+        if graus_liberdade > 0 else 0
+    )
+
+    return a, b, desvio
+
 
 
 def prever(linhas, agora):
@@ -80,14 +103,19 @@ def prever(linhas, agora):
     por_hora = {}
     for l in linhas:
         x = (datetime.strptime(l["dia"], "%Y-%m-%d").date() - dia0).days
-        por_hora.setdefault(int(l["hora"]), []).append((x, float(l["media"])))
+        por_hora.setdefault(int(l["hora"]), []).append((
+    x,
+    float(l["media"]),
+    int(l["qtd"]),
+    float(l["desvio"]) if l["desvio"] is not None else 0
+))
 
     proxima = agora.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
     resultado = []
     for i in range(HORAS):
         inicio = proxima + timedelta(hours=i)
         pontos = por_hora.get(inicio.hour, [])
-        if len(pontos) < 3:
+        if len(pontos) < 2:
             continue
         modelo = regressao(pontos)
         if not modelo:
@@ -131,9 +159,11 @@ def coletar(id_empresa, agora):
         servidores = []
         for m in maquinas:
             cursor.execute("""
-                SELECT DATE_FORMAT(l.dt_hr_leitura, '%Y-%m-%d') AS dia,
-                       HOUR(l.dt_hr_leitura) AS hora,
-                       ROUND(AVG(l.valor), 2) AS media
+              SELECT DATE_FORMAT(l.dt_hr_leitura, '%Y-%m-%d') AS dia,
+       HOUR(l.dt_hr_leitura) AS hora,
+       ROUND(AVG(l.valor), 2) AS media,
+       COUNT(l.valor) AS qtd,
+       STDDEV_SAMP(l.valor) AS desvio
             """ + BASE + """
                 GROUP BY dia, hora
                 ORDER BY dia, hora;
@@ -148,7 +178,7 @@ def coletar(id_empresa, agora):
             """, (m["id"], id_empresa))
             pico = cursor.fetchone()
 
-            periodos = prever(linhas, agora) if len(linhas) >= 24 else []
+            periodos = prever(linhas, agora) if len(linhas) > 0 else []
             risco = max(periodos, key=lambda p: p["maximo"]) if periodos else None
             proximo = max(periodos, key=lambda p: p["previsto"]) if periodos else None
             servidores.append({

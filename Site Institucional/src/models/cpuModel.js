@@ -126,7 +126,8 @@ function buscarMediasPorHora(fkEmpresa, idMaquina) {
         SELECT
             DATE_FORMAT(l.dt_hr_leitura, '%Y-%m-%d') AS dia,
             HOUR(l.dt_hr_leitura) AS hora,
-            ROUND(AVG(l.valor), 2) AS media_cpu
+            ROUND(AVG(l.valor), 2) AS media_cpu,
+            ROUND(COALESCE(STDDEV_SAMP(l.valor), 0), 2) AS desvio_hora
         FROM leitura l
         INNER JOIN config_maq cm
             ON cm.id = l.fk_config_maq

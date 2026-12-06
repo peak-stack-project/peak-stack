@@ -182,6 +182,7 @@
     const fkEmpresa = sessionStorage.FKEMPRESA_USUARIO;
     console.log(fkEmpresa);
     const HORAS_PREVISAO = 6;
+    const MIN_DIAS_REGRESSAO = 2;
     let graficoPrevisao = null;
 
 
@@ -214,7 +215,7 @@
             if (!resposta.ok) throw new Error('Erro ' + resposta.status);
             const linhas = await resposta.json();
 
-            if (linhas.length < 24) {
+            if (linhas.length === 0) {
                 return mostrarVazio('Dados insuficientes nos últimos 30 dias');
             }
             const ranking = calcularPeriodosPrevistos(linhas)
@@ -243,11 +244,17 @@
     function calcularPeriodosPrevistos(linhas) {
         const dia0 = dataDoDia(linhas[0].dia);
         const indiceDia = (data) => Math.round((inicioDoDia(data) - dia0) / 86400000);
+
         const porHora = {};
         linhas.forEach(l => {
             if (!porHora[l.hora]) porHora[l.hora] = [];
-            porHora[l.hora].push({ x: indiceDia(dataDoDia(l.dia)), y: l.media_cpu });
+            porHora[l.hora].push({
+                x: indiceDia(dataDoDia(l.dia)),
+                y: l.media_cpu,
+                d: l.desvio_hora || 0
+            });
         });
+
         const proxima = new Date();
         proxima.setMinutes(0, 0, 0);
         proxima.setHours(proxima.getHours() + 1);
@@ -260,19 +267,37 @@
             const fim = new Date(inicio.getTime() + 3600000);
 
             const pontos = porHora[inicio.getHours()] || [];
-            if (pontos.length < 3) continue;
+            if (pontos.length === 0) continue;
 
-            const modelo = regressaoLinear(pontos.map(p => p.x), pontos.map(p => p.y));
-            if (!modelo) continue;
+            const ys = pontos.map(p => p.y);
+            const desvioHora = pontos.reduce((s, p) => s + p.d, 0) / pontos.length;
 
-            const previsto = Math.min(100, Math.max(0, modelo.prever(indiceDia(inicio))));
+            const modelo = pontos.length >= MIN_DIAS_REGRESSAO
+                ? regressaoLinear(pontos.map(p => p.x), ys)
+                : null;
+
+            let previsto;
+            let desvio;
+
+            if (modelo) {
+                previsto = modelo.prever(indiceDia(inicio));
+                desvio = pontos.length >= 3
+                    ? modelo.desvio
+                    : Math.max(Math.abs(ys[1] - ys[0]) / 2, desvioHora);
+            } else {
+                previsto = ys.reduce((s, v) => s + v, 0) / ys.length;
+                desvio = Math.max(desvioHora, (Math.max(...ys) - Math.min(...ys)) / 2);
+            }
+
+            previsto = Math.min(100, Math.max(0, previsto));
 
             periodos.push({
+                idx: i,
                 inicio,
                 fim,
                 previsto,
-                minimo: Math.max(0, previsto - modelo.desvio),
-                maximo: Math.min(100, previsto + modelo.desvio),
+                minimo: Math.max(0, previsto - desvio),
+                maximo: Math.min(100, previsto + desvio),
                 amanha: inicioDoDia(inicio).getTime() !== hoje
             });
         }
@@ -302,7 +327,7 @@
             if (!resposta.ok) throw new Error('Erro ' + resposta.status);
             const linhas = await resposta.json();
 
-            if (linhas.length < 24) {
+            if (linhas.length === 0) {
                 return limpar('Dados insuficientes nos últimos 30 dias');
             }
 
@@ -384,17 +409,17 @@
             const resposta = await fetch(`/cpu/previsao/${fkEmpresa}/${idMaquina}`);
             if (!resposta.ok) throw new Error('Erro ' + resposta.status);
             const linhas = await resposta.json();
-            if (linhas.length < 24) {
+            if (linhas.length === 0) {
                 return mostrarMensagem('Dados insuficientes nos últimos 30 dias para gerar a previsão');
             }
-            const dia0 = dataDoDia(linhas[0].dia);
-            const indiceDia = (data) => Math.round((inicioDoDia(data) - dia0) / 86400000);
+            const periodos = calcularPeriodosPrevistos(linhas);
+            if (periodos.length === 0) {
+                return mostrarMensagem('Não foi possível calcular a previsão com os dados disponíveis');
+            }
 
-            const porHora = {};
-            linhas.forEach(l => {
-                if (!porHora[l.hora]) porHora[l.hora] = [];
-                porHora[l.hora].push({ x: indiceDia(dataDoDia(l.dia)), y: l.media_cpu });
-            });
+            const porIdx = {};
+            periodos.forEach(p => { porIdx[p.idx] = p; });
+
             const proxima = new Date();
             proxima.setMinutes(0, 0, 0);
             proxima.setHours(proxima.getHours() + 1);
@@ -408,33 +433,14 @@
             for (let i = 0; i < HORAS_PREVISAO; i++) {
                 const inicio = new Date(proxima.getTime() + i * 3600000);
                 const fim = new Date(inicio.getTime() + 3600000);
+                const p = porIdx[i];
 
                 labels.push(rotuloHora(inicio));
                 faixas.push(`${rotuloHora(inicio).replace('h', 'h00')} - ${rotuloHora(fim).replace('h', 'h00')}`);
-                const pontos = porHora[inicio.getHours()] || [];
-                let valor = null;
-                let minimo = null;
-                let maximo = null;
-
-                if (pontos.length >= 3) {
-                    const modelo = regressaoLinear(pontos.map(p => p.x), pontos.map(p => p.y));
-                    if (modelo) {
-                        const previsto = Math.min(100, Math.max(0, modelo.prever(indiceDia(inicio))));
-                        valor = Number(previsto.toFixed(2));
-                        minimo = Number(Math.max(0, previsto - modelo.desvio).toFixed(2));
-                        maximo = Number(Math.min(100, previsto + modelo.desvio).toFixed(2));
-                    }
-                }
-
-                previsoes.push(valor);
-                minimos.push(minimo);
-                maximos.push(maximo);
+                previsoes.push(p ? Number(p.previsto.toFixed(2)) : null);
+                minimos.push(p ? Number(p.minimo.toFixed(2)) : null);
+                maximos.push(p ? Number(p.maximo.toFixed(2)) : null);
             }
-
-            if (previsoes.every(v => v === null)) {
-                return mostrarMensagem('Não foi possível calcular a previsão com os dados disponíveis');
-            }
-
             mensagem.hidden = true;
             if (graficoPrevisao) graficoPrevisao.destroy();
 
@@ -456,6 +462,7 @@
                         {
                             label: 'CPU prevista',
                             data: previsoes,
+                            spanGaps: true,
                             borderColor: '#2b65ca',
                             backgroundColor: '#2b65ca',
                             borderWidth: 3,
@@ -730,24 +737,21 @@
     function formatarFaixaPeriodo(p) {
         return `${rotuloHora(p.inicio).replace('h', 'h00')} - ${rotuloHora(p.fim).replace('h', 'h00')}`;
     }
-    async function avaliarServidor(maquina) {
-        try {
-            const resposta = await fetch(`/cpu/previsao/${fkEmpresa}/${maquina.id}`);
-            if (!resposta.ok) throw new Error('Erro ' + resposta.status);
-            const linhas = await resposta.json();
+  async function avaliarServidor(maquina) {
+    try {
+        const resposta = await fetch(`/cpu/previsao/${fkEmpresa}/${maquina.id}`);
+        if (!resposta.ok) throw new Error('Erro ' + resposta.status);
+        const linhas = await resposta.json();
 
-            if (linhas.length < 24) return { ...maquina, risco: null };
+        if (linhas.length === 0) return { ...maquina, risco: null };
 
-            const periodos = calcularPeriodosPrevistos(linhas);
-            if (periodos.length === 0) return { ...maquina, risco: null };
-
-            const risco = periodos.reduce((m, p) => (p.maximo > m.maximo ? p : m));
-            return { ...maquina, risco };
-        } catch (erro) {
-            console.error('Falha ao avaliar o servidor ' + maquina.id + ':', erro);
-            return { ...maquina, risco: null };
-        }
+        const proximaHora = calcularPeriodosPrevistos(linhas).find(p => p.idx === 0);
+        return { ...maquina, risco: proximaHora || null };
+    } catch (erro) {
+        console.error('Falha ao avaliar o servidor ' + maquina.id + ':', erro);
+        return { ...maquina, risco: null };
     }
+}
 
     function desenharServidores() {
         const caixa = document.getElementById('listaServidores');
@@ -768,7 +772,7 @@
                 const faixa = formatarFaixaPeriodo(s.risco);
                 const maximo = Math.round(s.risco.maximo);
                 info = `${faixa} · ${maximo}%`;
-                dica = `${ROTULO_NIVEL[nivel]}: pode chegar a ${maximo}% entre ${faixa}`;
+               dica = `${ROTULO_NIVEL[nivel]}: pode chegar a ${maximo}% na próxima hora (${faixa})`;
             }
 
             return `
@@ -818,12 +822,14 @@
                 maquinas.map((m) => avaliarServidor({ id: m.id, nome: m.nome }))
             );
 
-            servidores.sort((a, b) => {
-                if (!a.risco && !b.risco) return a.nome.localeCompare(b.nome);
-                if (!a.risco) return 1;
-                if (!b.risco) return -1;
-                return (a.risco.inicio - b.risco.inicio) || (b.risco.maximo - a.risco.maximo);
-            });
+           servidores.sort((a, b) => {
+    if (!a.risco && !b.risco) return a.nome.localeCompare(b.nome);
+    if (!a.risco) return 1;
+    if (!b.risco) return -1;
+    return (b.risco.maximo - a.risco.maximo)
+        || (b.risco.previsto - a.risco.previsto)
+        || a.nome.localeCompare(b.nome);
+});
 
             idMaquina = servidores[0].id;
             desenharServidores();
