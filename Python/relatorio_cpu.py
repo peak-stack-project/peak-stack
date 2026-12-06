@@ -62,40 +62,17 @@ def limpar(texto):
 
 def regressao(pontos):
     n = len(pontos)
-
-    sx = sum(x for x, _, _, _ in pontos)
-    sy = sum(y for _, y, _, _ in pontos)
-    sxx = sum(x * x for x, _, _, _ in pontos)
-    sxy = sum(x * y for x, y, _, _ in pontos)
-
+    sx = sum(x for x, _ in pontos)
+    sy = sum(y for _, y in pontos)
+    sxx = sum(x * x for x, _ in pontos)
+    sxy = sum(x * y for x, y in pontos)
     d = n * sxx - sx ** 2
-
     if d == 0:
         return None
-
     a = (n * sxy - sx * sy) / d
     b = (sy - a * sx) / n
-
-    soma_desvios = 0
-    total_leituras = 0
-
-    for x, y, qtd, desvio in pontos:
-        previsto_dia = a * x + b
-
-        soma_desvios += (qtd - 1) * (desvio or 0) ** 2
-        soma_desvios += qtd * (y - previsto_dia) ** 2
-
-        total_leituras += qtd
-
-    graus_liberdade = total_leituras - n
-
-    desvio = (
-        math.sqrt(soma_desvios / graus_liberdade)
-        if graus_liberdade > 0 else 0
-    )
-
-    return a, b, desvio
-
+    residuo = sum((y - (a * x + b)) ** 2 for x, y in pontos)
+    return a, b, (math.sqrt(residuo / (n - 2)) if n > 2 else 0)
 
 
 def prever(linhas, agora):
@@ -103,26 +80,31 @@ def prever(linhas, agora):
     por_hora = {}
     for l in linhas:
         x = (datetime.strptime(l["dia"], "%Y-%m-%d").date() - dia0).days
-        por_hora.setdefault(int(l["hora"]), []).append((
-    x,
-    float(l["media"]),
-    int(l["qtd"]),
-    float(l["desvio"]) if l["desvio"] is not None else 0
-))
+        por_hora.setdefault(int(l["hora"]), []).append((x, float(l["media"]), float(l["desvio"] or 0)))
 
     proxima = agora.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
     resultado = []
     for i in range(HORAS):
         inicio = proxima + timedelta(hours=i)
         pontos = por_hora.get(inicio.hour, [])
-        if len(pontos) < 2:
+        if not pontos:
             continue
-        modelo = regressao(pontos)
-        if not modelo:
-            continue
-        a, b, desvio = modelo
-        previsto = min(100, max(0, a * (inicio.date() - dia0).days + b))
+
+        ys = [y for _, y, _ in pontos]
+        desvio_hora = sum(d for _, _, d in pontos) / len(pontos)
+        modelo = regressao([(x, y) for x, y, _ in pontos]) if len(pontos) >= 2 else None
+
+        if modelo:
+            a, b, residuo = modelo
+            previsto = a * (inicio.date() - dia0).days + b
+            desvio = residuo if len(pontos) >= 3 else max(abs(ys[1] - ys[0]) / 2, desvio_hora)
+        else:
+            previsto = sum(ys) / len(ys)
+            desvio = max(desvio_hora, (max(ys) - min(ys)) / 2)
+
+        previsto = min(100, max(0, previsto))
         resultado.append({
+            "idx": i,
             "hora": inicio.hour,
             "previsto": previsto,
             "minimo": max(0, previsto - desvio),
@@ -159,11 +141,10 @@ def coletar(id_empresa, agora):
         servidores = []
         for m in maquinas:
             cursor.execute("""
-              SELECT DATE_FORMAT(l.dt_hr_leitura, '%Y-%m-%d') AS dia,
-       HOUR(l.dt_hr_leitura) AS hora,
-       ROUND(AVG(l.valor), 2) AS media,
-       COUNT(l.valor) AS qtd,
-       STDDEV_SAMP(l.valor) AS desvio
+                SELECT DATE_FORMAT(l.dt_hr_leitura, '%Y-%m-%d') AS dia,
+                       HOUR(l.dt_hr_leitura) AS hora,
+                       ROUND(AVG(l.valor), 2) AS media,
+                       ROUND(COALESCE(STDDEV_SAMP(l.valor), 0), 2) AS desvio
             """ + BASE + """
                 GROUP BY dia, hora
                 ORDER BY dia, hora;
@@ -178,15 +159,15 @@ def coletar(id_empresa, agora):
             """, (m["id"], id_empresa))
             pico = cursor.fetchone()
 
-            periodos = prever(linhas, agora) if len(linhas) > 0 else []
-            risco = max(periodos, key=lambda p: p["maximo"]) if periodos else None
-            proximo = max(periodos, key=lambda p: p["previsto"]) if periodos else None
+            periodos = prever(linhas, agora) if linhas else []
+            proxima = next((p for p in periodos if p["idx"] == 0), None)
             servidores.append({
                 "nome": m["nome"],
                 "pico": float(pico["valor"]) if pico else None,
-                "risco": risco,
-                "proximo": proximo,
-                "status": classificar(risco["maximo"]) if risco else "Sem dados",
+                "proxima": proxima,
+                "risco": max(periodos, key=lambda p: p["maximo"]) if periodos else None,
+                "proximo": max(periodos, key=lambda p: p["previsto"]) if periodos else None,
+                "status": classificar(proxima["maximo"]) if proxima else "Sem dados",
             })
         return servidores
     finally:
@@ -215,8 +196,8 @@ def gerar_pdf(servidores, id_empresa, agora):
              new_x="LMARGIN", new_y="NEXT")
     pdf.ln(2)
 
-    colunas = [("Servidor", 44), ("Status", 22), ("Maior risco", 32), ("Faixa esperada", 32),
-               ("Próx. pico", 32), ("Pico 30 dias", 28)]
+    colunas = [("Servidor", 38), ("Status", 20), ("Próxima hora", 32), ("Maior risco", 30),
+               ("Faixa esperada", 28), ("Próx. pico", 24), ("Pico 30d", 18)]
     pdf.set_fill_color(230, 236, 245)
     pdf.set_font("Helvetica", "B", 8.5)
     for i, (titulo, largura) in enumerate(colunas):
@@ -225,27 +206,31 @@ def gerar_pdf(servidores, id_empresa, agora):
                  new_x="LMARGIN" if ultima else "RIGHT", new_y="NEXT" if ultima else "TOP")
 
     for s in servidores:
-        r, p = s["risco"], s["proximo"]
+        n, r, p = s["proxima"], s["risco"], s["proximo"]
         pdf.set_font("Helvetica", "", 8.5)
         pdf.set_text_color(30, 41, 59)
-        pdf.cell(44, 8, limpar(" " + s["nome"][:24]), border=1)
+        pdf.cell(38, 8, limpar(" " + s["nome"][:20]), border=1)
         pdf.set_font("Helvetica", "B", 8.5)
         pdf.set_text_color(*CORES[s["status"]])
-        pdf.cell(22, 8, s["status"], border=1, align="C")
+        pdf.cell(20, 8, s["status"], border=1, align="C")
         pdf.set_font("Helvetica", "", 8.5)
         pdf.set_text_color(30, 41, 59)
-        pdf.cell(32, 8, faixa(r["hora"]) if r else "--", border=1, align="C")
-        pdf.cell(32, 8, f"{arredondar(r['minimo'])}% - {arredondar(r['maximo'])}%" if r else "--", border=1, align="C")
-        pdf.cell(32, 8, f"{p['hora']:02d}h ({arredondar(p['previsto'])}%)" if p else "--", border=1, align="C")
-        pdf.cell(28, 8, f"{s['pico']:.1f}%".replace(".", ",") if s["pico"] is not None else "--",
+        pdf.cell(32, 8, f"{n['hora']:02d}h: {arredondar(n['minimo'])}-{arredondar(n['maximo'])}%" if n else "--",
+                 border=1, align="C")
+        pdf.cell(30, 8, faixa(r["hora"]) if r else "--", border=1, align="C")
+        pdf.cell(28, 8, f"{arredondar(r['minimo'])}% - {arredondar(r['maximo'])}%" if r else "--", border=1, align="C")
+        pdf.cell(24, 8, f"{p['hora']:02d}h ({arredondar(p['previsto'])}%)" if p else "--", border=1, align="C")
+        pdf.cell(18, 8, f"{s['pico']:.1f}%".replace(".", ",") if s["pico"] is not None else "--",
                  border=1, align="C", new_x="LMARGIN", new_y="NEXT")
 
     pdf.ln(4)
     pdf.set_font("Helvetica", "I", 8)
     pdf.set_text_color(71, 85, 105)
-    pdf.multi_cell(0, 4, f"Status pela maior máxima esperada nas próximas {HORAS} horas: Normal até {LIMITE_NORMAL}%, "
-                         f"Atenção até {LIMITE_ATENCAO}%, Crítico acima disso. Previsão por regressão linear por hora do dia "
-                         f"sobre os últimos 30 dias; faixa esperada = previsto +/- desvio da regressão.",
+    pdf.multi_cell(0, 4, f"Status e ordem pelo máximo esperado da próxima hora: Normal até {LIMITE_NORMAL}%, "
+                         f"Atenção até {LIMITE_ATENCAO}%, Crítico acima disso. Previsão por hora do dia sobre os últimos 30 dias: "
+                         f"3 dias ou mais usam regressão linear (faixa = previsto +/- desvio da regressão); com 2 dias, regressão "
+                         f"entre os dias; com 1 dia, o valor do dia. Nesses casos a faixa usa o desvio padrão das leituras da hora. "
+                         f"Maior risco, faixa esperada e próximo pico consideram as próximas {HORAS} horas.",
                    new_x="LMARGIN", new_y="NEXT")
 
     caminho = os.path.join(os.path.dirname(os.path.abspath(__file__)), f"relatorio_cpu_emp{id_empresa}_{agora:%Y-%m-%d}.pdf")
@@ -260,7 +245,8 @@ def mensagem(servidores, contagem, agora):
         f":large_green_circle: {contagem['Normal']} normal(is)   :white_circle: {contagem['Sem dados']} sem dados",
     ]
     for s in [s for s in servidores if s["status"] in ("Crítico", "Atenção")][:3]:
-        linhas.append(f"• *{s['nome']}* - pode chegar a {arredondar(s['risco']['maximo'])}% entre {faixa(s['risco']['hora'])}")
+        n = s["proxima"]
+        linhas.append(f"• *{s['nome']}* - pode chegar a {arredondar(n['maximo'])}% na próxima hora ({faixa(n['hora'])})")
     return "\n".join(linhas)
 
 
@@ -310,8 +296,12 @@ def main():
         print("Nenhuma máquina com CPU ativa cadastrada para esta empresa.")
         sys.exit(2)
 
-    peso = {"Crítico": 0, "Atenção": 1, "Normal": 2, "Sem dados": 3}
-    servidores.sort(key=lambda s: (peso[s["status"]], -(s["risco"]["maximo"] if s["risco"] else 0)))
+    servidores.sort(key=lambda s: (
+        s["proxima"] is None,
+        -(s["proxima"]["maximo"] if s["proxima"] else 0),
+        -(s["proxima"]["previsto"] if s["proxima"] else 0),
+        s["nome"],
+    ))
 
     caminho, contagem = gerar_pdf(servidores, args.empresa, agora)
 

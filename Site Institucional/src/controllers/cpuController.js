@@ -183,5 +183,6 @@ module.exports = {
     buscarMaiorPico,
     buscarFaixaMaisEstavel,
     buscarRankingCpuElevada,
-    buscarMediasPorHora
+    buscarMediasPorHora,
+    enviarRelatorio
 }
