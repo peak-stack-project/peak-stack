@@ -5,16 +5,20 @@ var router = express.Router();
 var centralOcorrenciasController =
     require("../controllers/centralOcorrenciasController");
 
-router.get("/:idEmpresa", function (req, res) {
-    centralOcorrenciasController.listar(req, res);
-});
-
 router.get("/detalhe/:idEmpresa/:idOcorrencia", function (req, res) {
     centralOcorrenciasController.detalhe(req, res);
 });
 
 router.get("/usuarios/:idEmpresa", function (req, res) {
     centralOcorrenciasController.usuarios(req, res);
+});
+
+router.get("/:idEmpresa", function (req, res) {
+    centralOcorrenciasController.listar(req, res);
+});
+
+router.post("/relatorio-slack/:idEmpresa", function (req, res) {
+    centralOcorrenciasController.enviarRelatorioSlack(req, res);
 });
 
 router.put("/status/:idEmpresa/:idOcorrencia", function (req, res) {

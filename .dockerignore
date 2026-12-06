@@ -10,4 +10,7 @@
 !Python/
 !Python/relatorio_custos.py
 !Python/relatorio_ram.py
+!Python/relatorio_ocorrencias.py 
+!Python/relatorio_disco.py
+!Python/relatorio_cpu.py
 **/.env*

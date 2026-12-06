@@ -19,18 +19,25 @@ async function consultarCotacao() {
 async function publicarPdfNoSlack(pdf, nome, token, canal) {
     const signal = AbortSignal.timeout(15000);
     async function chamarSlack(metodo, corpo) {
+        const formulario = corpo instanceof URLSearchParams;
         const resposta = await fetch(`https://slack.com/api/${metodo}`, {
             method: "POST",
-            headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-            body: JSON.stringify(corpo),
+            headers: {
+                Authorization: `Bearer ${token}`,
+                "Content-Type": formulario ? "application/x-www-form-urlencoded" : "application/json"
+            },
+            body: formulario ? corpo : JSON.stringify(corpo),
             signal
         });
         const resultado = await resposta.json();
-        if (!resposta.ok || resultado.ok !== true) throw new Error(resultado.error || `HTTP ${resposta.status}`);
+        if (!resposta.ok || resultado.ok !== true) {
+            throw new Error(`${metodo}: ${resultado.error || `HTTP ${resposta.status}`}`);
+        }
         return resultado;
     }
 
-    const arquivo = await chamarSlack("files.getUploadURLExternal", { filename: nome, length: pdf.length });
+    const parametros = new URLSearchParams({ filename: nome, length: String(pdf.length) });
+    const arquivo = await chamarSlack("files.getUploadURLExternal", parametros);
     if (!arquivo.file_id || !arquivo.upload_url?.startsWith("https://")) throw new Error("upload_invalido");
     const upload = await fetch(arquivo.upload_url, {
         method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: pdf, signal

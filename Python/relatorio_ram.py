@@ -5,6 +5,7 @@ from slack_sdk import WebClient
 from dotenv import load_dotenv
 from datetime import datetime
 from fpdf import FPDF
+from fpdf.enums import XPos, YPos
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -140,13 +141,13 @@ class RelatorioPDF(FPDF):
         self.set_text_color(255, 255, 255)
         self.set_font("Helvetica", "B", 14)
         self.set_xy(14, 6)
-        self.cell(0, 7, "PeakStack - Relatorio de RAM (Madrugada)", ln=True)
+        self.cell(0, 7, "PeakStack - Relatorio de RAM (Madrugada)", new_x=XPos.LMARGIN, new_y=YPos.NEXT)
 
         self.set_font("Helvetica", "", 9)
         self.set_text_color(190, 205, 230)
         self.set_x(14)
         hoje = datetime.now().strftime("%d/%m/%Y")
-        self.cell(0, 5, f"Data: {hoje}  |  Periodo: 00:00 as 07:59", ln=True)
+        self.cell(0, 5, f"Data: {hoje}  |  Periodo: 00:00 as 07:59", new_x=XPos.LMARGIN, new_y=YPos.NEXT)
         self.ln(9)
 
     def footer(self):
@@ -181,14 +182,14 @@ def gerar_pdf(servidores):
             f"Status geral: {len(com_problema)} de {len(servidores)} servidores passaram de 60% de RAM "
             f"({len(criticos)} acima de 85%)."
         )
-    pdf.cell(0, 8, limpar_texto(resumo_txt), ln=True)
+    pdf.cell(0, 8, limpar_texto(resumo_txt), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
     pdf.ln(7)
 
     # Tabela
     pdf.set_font("Helvetica", "B", 10)
     pdf.set_text_color(15, 31, 61)
     pdf.set_x(14)
-    pdf.cell(0, 7, "Leituras por servidor", ln=True)
+    pdf.cell(0, 7, "Leituras por servidor", new_x=XPos.LMARGIN, new_y=YPos.NEXT)
 
     colunas = [
         ("Servidor", 46),
@@ -242,7 +243,7 @@ def gerar_pdf(servidores):
     pdf.set_font("Helvetica", "B", 10)
     pdf.set_text_color(15, 31, 61)
     pdf.set_x(14)
-    pdf.cell(0, 7, "Observacoes", ln=True)
+    pdf.cell(0, 7, "Observacoes", new_x=XPos.LMARGIN, new_y=YPos.NEXT)
 
     for s in servidores:
         dormir  = float(s["ramAoDormir"])
@@ -272,7 +273,7 @@ def gerar_pdf(servidores):
         pdf.set_xy(17, y_inicio + 1)
         pdf.set_font("Helvetica", "B", 9)
         pdf.set_text_color(15, 31, 61)
-        pdf.cell(0, 4.5, limpar_texto(f"{s['nome']} ({s['macAddress']})"), ln=True)
+        pdf.cell(0, 4.5, limpar_texto(f"{s['nome']} ({s['macAddress']})"), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
 
         pdf.set_x(17)
         pdf.set_font("Helvetica", "", 8.5)

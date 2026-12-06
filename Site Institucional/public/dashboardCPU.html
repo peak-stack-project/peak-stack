@@ -42,7 +42,9 @@
             </div>
             <div class="menu_lateral_rodape">
                 <span class="menu_grupo">
-                    <a class="menu_suporte" href="https://sptech-team-nk7ofb6h.atlassian.net/servicedesk/customer/portal/1" target="_blank" rel="noopener">Suporte</a>
+                    <a class="menu_suporte"
+                        href="https://sptech-team-nk7ofb6h.atlassian.net/servicedesk/customer/portal/1" target="_blank"
+                        rel="noopener">Suporte</a>
                     <a class="menu_sair" href="./index.html">Sair</a>
                 </span>
                 <!-- <button id="btn_logout" class="botao botao_lateral" onclick="limparSessao()">
@@ -63,10 +65,15 @@
 
                 <div class="servidores_barra">
 
-                    <div class="servidores_legenda">
-                        <span><i class="leg_ponto srv_cor_normal"></i>Até 60% normal</span>
-                        <span><i class="leg_ponto srv_cor_atencao"></i>Até 84% atenção</span>
-                        <span><i class="leg_ponto srv_cor_critico"></i>Acima de 84% crítico</span>
+                    <div class="servidores_topo">
+                        <button type="button" class="btn_relatorio" id="btnRelatorioCpu"
+                            title="Gera o PDF e envia no Slack">Enviar relatório no Slack</button>
+
+                        <div class="servidores_legenda">
+                            <span><i class="leg_ponto srv_cor_normal"></i>Até 60% normal</span>
+                            <span><i class="leg_ponto srv_cor_atencao"></i>Até 84% atenção</span>
+                            <span><i class="leg_ponto srv_cor_critico"></i>Acima de 84% crítico</span>
+                        </div>
                     </div>
 
                     <div class="lista_servidores" id="listaServidores">
@@ -80,8 +87,8 @@
             <section class="kpis_monitoramento">
 
                 <div class="kpi_card">
-                    <div class="kpi_icone">
-                        <i class="fa-solid fa-chart-line"></i>
+                    <div class="kpi_icone verde">
+                        <i>-</i>
                     </div>
                     <div>
                         <p>Faixa horária mais estável</p>
@@ -91,8 +98,8 @@
                 </div>
 
                 <div class="kpi_card">
-                    <div class="kpi_icone">
-                        <i class="fa-solid fa-arrow-trend-up"></i>
+                    <div class="kpi_icone azul">
+                        <i>^</i>
                     </div>
                     <div>
                         <p>Horário de maior pico registrado</p>
@@ -102,8 +109,8 @@
                 </div>
 
                 <div class="kpi_card">
-                    <div class="kpi_icone">
-                        <i class="fa-solid fa-clock"></i>
+                    <div class="kpi_icone amarelo">
+                        <i>^</i>
                     </div>
                     <div>
                         <p>Próximo pico previsto</p>
@@ -113,8 +120,8 @@
                 </div>
 
                 <div class="kpi_card">
-                    <div class="kpi_icone">
-                        <i class="fa-solid fa-triangle-exclamation"></i>
+                    <div class="kpi_icone vermelho">
+                        <i style="font-style: normal;">!</i>
                     </div>
                     <div>
                         <p>Faixa horária de maior risco</p>
@@ -175,6 +182,7 @@
     const fkEmpresa = sessionStorage.FKEMPRESA_USUARIO;
     console.log(fkEmpresa);
     const HORAS_PREVISAO = 6;
+    const MIN_DIAS_REGRESSAO = 2;
     let graficoPrevisao = null;
 
 
@@ -207,7 +215,7 @@
             if (!resposta.ok) throw new Error('Erro ' + resposta.status);
             const linhas = await resposta.json();
 
-            if (linhas.length < 24) {
+            if (linhas.length === 0) {
                 return mostrarVazio('Dados insuficientes nos últimos 30 dias');
             }
             const ranking = calcularPeriodosPrevistos(linhas)
@@ -236,11 +244,17 @@
     function calcularPeriodosPrevistos(linhas) {
         const dia0 = dataDoDia(linhas[0].dia);
         const indiceDia = (data) => Math.round((inicioDoDia(data) - dia0) / 86400000);
+
         const porHora = {};
         linhas.forEach(l => {
             if (!porHora[l.hora]) porHora[l.hora] = [];
-            porHora[l.hora].push({ x: indiceDia(dataDoDia(l.dia)), y: l.media_cpu });
+            porHora[l.hora].push({
+                x: indiceDia(dataDoDia(l.dia)),
+                y: l.media_cpu,
+                d: l.desvio_hora || 0
+            });
         });
+
         const proxima = new Date();
         proxima.setMinutes(0, 0, 0);
         proxima.setHours(proxima.getHours() + 1);
@@ -253,19 +267,37 @@
             const fim = new Date(inicio.getTime() + 3600000);
 
             const pontos = porHora[inicio.getHours()] || [];
-            if (pontos.length < 3) continue;
+            if (pontos.length === 0) continue;
 
-            const modelo = regressaoLinear(pontos.map(p => p.x), pontos.map(p => p.y));
-            if (!modelo) continue;
+            const ys = pontos.map(p => p.y);
+            const desvioHora = pontos.reduce((s, p) => s + p.d, 0) / pontos.length;
 
-            const previsto = Math.min(100, Math.max(0, modelo.prever(indiceDia(inicio))));
+            const modelo = pontos.length >= MIN_DIAS_REGRESSAO
+                ? regressaoLinear(pontos.map(p => p.x), ys)
+                : null;
+
+            let previsto;
+            let desvio;
+
+            if (modelo) {
+                previsto = modelo.prever(indiceDia(inicio));
+                desvio = pontos.length >= 3
+                    ? modelo.desvio
+                    : Math.max(Math.abs(ys[1] - ys[0]) / 2, desvioHora);
+            } else {
+                previsto = ys.reduce((s, v) => s + v, 0) / ys.length;
+                desvio = Math.max(desvioHora, (Math.max(...ys) - Math.min(...ys)) / 2);
+            }
+
+            previsto = Math.min(100, Math.max(0, previsto));
 
             periodos.push({
+                idx: i,
                 inicio,
                 fim,
                 previsto,
-                minimo: Math.max(0, previsto - modelo.desvio),
-                maximo: Math.min(100, previsto + modelo.desvio),
+                minimo: Math.max(0, previsto - desvio),
+                maximo: Math.min(100, previsto + desvio),
                 amanha: inicioDoDia(inicio).getTime() !== hoje
             });
         }
@@ -295,7 +327,7 @@
             if (!resposta.ok) throw new Error('Erro ' + resposta.status);
             const linhas = await resposta.json();
 
-            if (linhas.length < 24) {
+            if (linhas.length === 0) {
                 return limpar('Dados insuficientes nos últimos 30 dias');
             }
 
@@ -377,17 +409,17 @@
             const resposta = await fetch(`/cpu/previsao/${fkEmpresa}/${idMaquina}`);
             if (!resposta.ok) throw new Error('Erro ' + resposta.status);
             const linhas = await resposta.json();
-            if (linhas.length < 24) {
+            if (linhas.length === 0) {
                 return mostrarMensagem('Dados insuficientes nos últimos 30 dias para gerar a previsão');
             }
-            const dia0 = dataDoDia(linhas[0].dia);
-            const indiceDia = (data) => Math.round((inicioDoDia(data) - dia0) / 86400000);
+            const periodos = calcularPeriodosPrevistos(linhas);
+            if (periodos.length === 0) {
+                return mostrarMensagem('Não foi possível calcular a previsão com os dados disponíveis');
+            }
 
-            const porHora = {};
-            linhas.forEach(l => {
-                if (!porHora[l.hora]) porHora[l.hora] = [];
-                porHora[l.hora].push({ x: indiceDia(dataDoDia(l.dia)), y: l.media_cpu });
-            });
+            const porIdx = {};
+            periodos.forEach(p => { porIdx[p.idx] = p; });
+
             const proxima = new Date();
             proxima.setMinutes(0, 0, 0);
             proxima.setHours(proxima.getHours() + 1);
@@ -401,33 +433,14 @@
             for (let i = 0; i < HORAS_PREVISAO; i++) {
                 const inicio = new Date(proxima.getTime() + i * 3600000);
                 const fim = new Date(inicio.getTime() + 3600000);
+                const p = porIdx[i];
 
                 labels.push(rotuloHora(inicio));
                 faixas.push(`${rotuloHora(inicio).replace('h', 'h00')} - ${rotuloHora(fim).replace('h', 'h00')}`);
-                const pontos = porHora[inicio.getHours()] || [];
-                let valor = null;
-                let minimo = null;
-                let maximo = null;
-
-                if (pontos.length >= 3) {
-                    const modelo = regressaoLinear(pontos.map(p => p.x), pontos.map(p => p.y));
-                    if (modelo) {
-                        const previsto = Math.min(100, Math.max(0, modelo.prever(indiceDia(inicio))));
-                        valor = Number(previsto.toFixed(2));
-                        minimo = Number(Math.max(0, previsto - modelo.desvio).toFixed(2));
-                        maximo = Number(Math.min(100, previsto + modelo.desvio).toFixed(2));
-                    }
-                }
-
-                previsoes.push(valor);
-                minimos.push(minimo);
-                maximos.push(maximo);
+                previsoes.push(p ? Number(p.previsto.toFixed(2)) : null);
+                minimos.push(p ? Number(p.minimo.toFixed(2)) : null);
+                maximos.push(p ? Number(p.maximo.toFixed(2)) : null);
             }
-
-            if (previsoes.every(v => v === null)) {
-                return mostrarMensagem('Não foi possível calcular a previsão com os dados disponíveis');
-            }
-
             mensagem.hidden = true;
             if (graficoPrevisao) graficoPrevisao.destroy();
 
@@ -449,6 +462,7 @@
                         {
                             label: 'CPU prevista',
                             data: previsoes,
+                            spanGaps: true,
                             borderColor: '#2b65ca',
                             backgroundColor: '#2b65ca',
                             borderWidth: 3,
@@ -635,68 +649,68 @@
     }
 
 
-async function desenharBoxplot(horaInicial) {
-    let dadosPorHora = {};
+    async function desenharBoxplot(horaInicial) {
+        let dadosPorHora = {};
 
-    if (idMaquina) {
-        try {
-            const resposta = await fetch(`/cpu/boxplot/${fkEmpresa}/${idMaquina}/${horaInicial}`);
-            if (!resposta.ok) throw new Error('Erro ' + resposta.status);
-            dadosPorHora = await resposta.json();
-        } catch (erro) {
-            console.error('Falha ao carregar dados do boxplot:', erro);
+        if (idMaquina) {
+            try {
+                const resposta = await fetch(`/cpu/boxplot/${fkEmpresa}/${idMaquina}/${horaInicial}`);
+                if (!resposta.ok) throw new Error('Erro ' + resposta.status);
+                dadosPorHora = await resposta.json();
+            } catch (erro) {
+                console.error('Falha ao carregar dados do boxplot:', erro);
+            }
         }
+
+        const traces = [];
+        let maiorValor = 0;
+
+        for (let i = 0; i < 6; i++) {
+            const h = horaInicial + i;
+            const valores = dadosPorHora[h] || [];
+
+            if (valores.length > 0) {
+                const maxHora = Math.max(...valores);
+                if (maxHora > maiorValor) maiorValor = maxHora;
+            }
+
+            traces.push({
+                y: valores,
+                type: 'box',
+                name: formatarHora(h) + ' - ' + formatarHora(h + 1),
+                boxpoints: valores.length <= 6 ? 'all' : 'outliers',
+                jitter: 0.25,
+                pointpos: 0,
+                marker: { color: '#66666f', size: 4 },
+                line: { color: '#2b65ca', width: 1.5 },
+                fillcolor: 'rgba(43, 101, 202, 0.16)'
+            });
+        }
+        const tetoY = maiorValor === 0
+            ? 100
+            : Math.min(105, Math.max(15, Math.ceil((maiorValor * 1.15) / 5) * 5));
+
+        const layout = {
+            autosize: true,
+            yaxis: {
+                title: { text: 'CPU (%)', font: { size: 11 } },
+                range: [0, tetoY],
+                tickfont: { size: 10 }
+            },
+            xaxis: { tickfont: { size: 10 }, automargin: true },
+            showlegend: false,
+            margin: { t: 8, b: 36, l: 44, r: 10 },
+            paper_bgcolor: 'rgba(0,0,0,0)',
+            plot_bgcolor: 'rgba(0,0,0,0)',
+            font: {
+                family: 'Inter, Arial, sans-serif',
+                size: 10,
+                color: '#66666f'
+            }
+        };
+
+        Plotly.react('Boxplot', traces, layout, { responsive: true, displayModeBar: false });
     }
-
-    const traces = [];
-    let maiorValor = 0;
-
-    for (let i = 0; i < 6; i++) {
-        const h = horaInicial + i;
-        const valores = dadosPorHora[h] || [];
-
-        if (valores.length > 0) {
-            const maxHora = Math.max(...valores);
-            if (maxHora > maiorValor) maiorValor = maxHora;
-        }
-
-        traces.push({
-            y: valores,
-            type: 'box',
-            name: formatarHora(h) + ' - ' + formatarHora(h + 1),
-            boxpoints: valores.length <= 6 ? 'all' : 'outliers',
-            jitter: 0.25,
-            pointpos: 0,
-            marker: { color: '#66666f', size: 4 },
-            line: { color: '#2b65ca', width: 1.5 },
-            fillcolor: 'rgba(43, 101, 202, 0.16)'
-        });
-    }
-    const tetoY = maiorValor === 0
-        ? 100
-        : Math.min(105, Math.max(15, Math.ceil((maiorValor * 1.15) / 5) * 5));
-
-    const layout = {
-        autosize: true,
-        yaxis: {
-            title: { text: 'CPU (%)', font: { size: 11 } },
-            range: [0, tetoY],
-            tickfont: { size: 10 }
-        },
-        xaxis: { tickfont: { size: 10 }, automargin: true },
-        showlegend: false,
-        margin: { t: 8, b: 36, l: 44, r: 10 },
-        paper_bgcolor: 'rgba(0,0,0,0)',
-        plot_bgcolor: 'rgba(0,0,0,0)',
-        font: {
-            family: 'Inter, Arial, sans-serif',
-            size: 10,
-            color: '#66666f'
-        }
-    };
-
-    Plotly.react('Boxplot', traces, layout, { responsive: true, displayModeBar: false });
-}
 
     let servidores = [];
 
@@ -723,24 +737,21 @@ async function desenharBoxplot(horaInicial) {
     function formatarFaixaPeriodo(p) {
         return `${rotuloHora(p.inicio).replace('h', 'h00')} - ${rotuloHora(p.fim).replace('h', 'h00')}`;
     }
-    async function avaliarServidor(maquina) {
-        try {
-            const resposta = await fetch(`/cpu/previsao/${fkEmpresa}/${maquina.id}`);
-            if (!resposta.ok) throw new Error('Erro ' + resposta.status);
-            const linhas = await resposta.json();
+  async function avaliarServidor(maquina) {
+    try {
+        const resposta = await fetch(`/cpu/previsao/${fkEmpresa}/${maquina.id}`);
+        if (!resposta.ok) throw new Error('Erro ' + resposta.status);
+        const linhas = await resposta.json();
 
-            if (linhas.length < 24) return { ...maquina, risco: null };
+        if (linhas.length === 0) return { ...maquina, risco: null };
 
-            const periodos = calcularPeriodosPrevistos(linhas);
-            if (periodos.length === 0) return { ...maquina, risco: null };
-
-            const risco = periodos.reduce((m, p) => (p.maximo > m.maximo ? p : m));
-            return { ...maquina, risco };
-        } catch (erro) {
-            console.error('Falha ao avaliar o servidor ' + maquina.id + ':', erro);
-            return { ...maquina, risco: null };
-        }
+        const proximaHora = calcularPeriodosPrevistos(linhas).find(p => p.idx === 0);
+        return { ...maquina, risco: proximaHora || null };
+    } catch (erro) {
+        console.error('Falha ao avaliar o servidor ' + maquina.id + ':', erro);
+        return { ...maquina, risco: null };
     }
+}
 
     function desenharServidores() {
         const caixa = document.getElementById('listaServidores');
@@ -761,7 +772,7 @@ async function desenharBoxplot(horaInicial) {
                 const faixa = formatarFaixaPeriodo(s.risco);
                 const maximo = Math.round(s.risco.maximo);
                 info = `${faixa} · ${maximo}%`;
-                dica = `${ROTULO_NIVEL[nivel]}: pode chegar a ${maximo}% entre ${faixa}`;
+               dica = `${ROTULO_NIVEL[nivel]}: pode chegar a ${maximo}% na próxima hora (${faixa})`;
             }
 
             return `
@@ -811,12 +822,14 @@ async function desenharBoxplot(horaInicial) {
                 maquinas.map((m) => avaliarServidor({ id: m.id, nome: m.nome }))
             );
 
-            servidores.sort((a, b) => {
-                if (!a.risco && !b.risco) return a.nome.localeCompare(b.nome);
-                if (!a.risco) return 1;
-                if (!b.risco) return -1;
-                return (a.risco.inicio - b.risco.inicio) || (b.risco.maximo - a.risco.maximo);
-            });
+           servidores.sort((a, b) => {
+    if (!a.risco && !b.risco) return a.nome.localeCompare(b.nome);
+    if (!a.risco) return 1;
+    if (!b.risco) return -1;
+    return (b.risco.maximo - a.risco.maximo)
+        || (b.risco.previsto - a.risco.previsto)
+        || a.nome.localeCompare(b.nome);
+});
 
             idMaquina = servidores[0].id;
             desenharServidores();
@@ -834,6 +847,34 @@ async function desenharBoxplot(horaInicial) {
 
     carregarMaquinas();
     window.addEventListener('load', () => Plotly.Plots.resize('Boxplot'));
+
+    async function enviarRelatorioCpu() {
+        const btn = document.getElementById('btnRelatorioCpu');
+        const textoOriginal = 'Enviar relatório no Slack';
+
+        btn.disabled = true;
+        btn.textContent = 'Enviando...';
+
+        try {
+            const resposta = await fetch(`/cpu/relatorio/enviar/${fkEmpresa}`, { method: 'POST' });
+            const json = await resposta.json();
+
+            if (resposta.ok) {
+                btn.textContent = 'Enviado! Pode enviar novamente';
+            } else {
+                btn.textContent = 'Erro ao enviar. Tentar novamente';
+                console.error('Erro ao enviar relatório:', json.detalhe);
+            }
+        } catch (erro) {
+            btn.textContent = 'Erro ao enviar. Tentar novamente';
+            console.error(erro);
+        } finally {
+            btn.disabled = false;
+            setTimeout(() => { btn.textContent = textoOriginal; }, 3500);
+        }
+    }
+
+    document.getElementById('btnRelatorioCpu').addEventListener('click', enviarRelatorioCpu);
 
     function atualizarDashboard() {
         desenharBoxplot(Number(document.getElementById('selectFaixa').value));

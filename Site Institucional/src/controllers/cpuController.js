@@ -127,6 +127,7 @@ function buscarRankingCpuElevada(req, res) {
 function buscarMediasPorHora(req, res) {
     var fkEmpresa = Number(req.params.fkEmpresa);
     var idMaquina = Number(req.params.idMaquina);
+    
 
     if (!idValido(fkEmpresa)) {
         return res.status(400).send("fkEmpresa inválido!");
@@ -141,7 +142,8 @@ function buscarMediasPorHora(req, res) {
                 return {
                     dia: linha.dia,
                     hora: Number(linha.hora),
-                    media_cpu: Number(linha.media_cpu)
+                    media_cpu: Number(linha.media_cpu),
+                    desvio_hora: Number(linha.desvio_hora)
                 };
             });
 
@@ -151,6 +153,29 @@ function buscarMediasPorHora(req, res) {
             console.log("Erro ao buscar médias por hora: ", erro.sqlMessage);
             res.status(500).json(erro.sqlMessage);
         });
+}
+
+const { execFile } = require("child_process");
+const path = require("path");
+
+function enviarRelatorio(req, res) {
+    var fkEmpresa = Number(req.params.fkEmpresa);
+
+    if (!idValido(fkEmpresa)) {
+        return res.status(400).json({ detalhe: "fkEmpresa inválido!" });
+    }
+     var script = path.join(__dirname, "../../Python/relatorio_cpu.py");
+    var python = process.platform === "win32" ? "python" : "python3";
+
+    execFile(python, [script, "--empresa", String(fkEmpresa)], { timeout: 120000 }, function (erro, stdout, stderr) {
+        if (erro) {
+            console.log("Erro ao gerar o relatório de CPU: ", stderr || erro.message);
+            return res.status(500).json({ detalhe: stderr || erro.message });
+        }
+
+        console.log(stdout);
+        res.status(200).json({ ok: true });
+    });
 }
 
 module.exports = {

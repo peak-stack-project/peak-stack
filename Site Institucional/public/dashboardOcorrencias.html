@@ -15,7 +15,7 @@
     <script src="./js/central_ocorrencias.js" defer></script>
 </head>
 
-<body class="corpo_dashboard corpo_ocorrencias" onload="carregando()">
+<body class="corpo_dashboard corpo_ocorrencias">
     <aside class="menu_lateral">
         <a class="marca marca_lateral" href="./dashboard_visao_geral.html">
             <img class="marca_icone" src="./assets/Design sem nome.png" alt="">
@@ -102,7 +102,13 @@
                     <option value="Todos">Todos os servidores</option>
                 </select>
             </div>
+            <div class="oc_filtro_grupo">
+                <button type="button" class="oc_botao oc_botao_principal oc_botao_relatorio" id="btn_relatorio_slack">
+                    Enviar relatório Slack
+                </button>
+            </div>
         </section>
+        <p class="oc_feedback" id="feedback_acao" role="status"></p>
 
         <section class="oc_conteudo">
             <section class="oc_tabela_card">
@@ -142,8 +148,6 @@
                     <div class="oc_metrica"><span>RAM</span><strong id="detalhe_ram">--</strong></div>
                     <div class="oc_metrica"><span>Pacotes perdidos</span><strong id="detalhe_pacotes">--</strong></div>
                     <div class="oc_metrica"><span>Latência</span><strong id="detalhe_latencia">--</strong></div>
-                    <div class="oc_metrica"><span>Req/s</span><strong id="detalhe_reqs">--</strong></div>
-                    <div class="oc_metrica"><span>SLA</span><strong id="detalhe_sla">--</strong></div>
                 </div>
 
                 <section class="oc_bloco_detalhe">
@@ -158,20 +162,6 @@
                     <h3>Recomendações técnicas</h3>
                     <ul id="detalhe_recomendacoes"></ul>
                 </section>
-                <section class="oc_bloco_detalhe">
-                    <h3>Histórico (últimas 24 h)</h3>
-                    <p class="oc_historico" id="detalhe_historico">Sem eventos registrados.</p>
-                </section>
-
-                <div class="oc_acoes">
-                    <label class="sr-only" for="responsavel_ocorrencia">Responsável</label>
-                    <select id="responsavel_ocorrencia" class="oc_select oc_select_acao">
-                        <option value="">Responsável ▾</option>
-                    </select>
-                    <button class="oc_botao oc_botao_secundario" id="btn_investigar">Em investigação</button>
-                    <button class="oc_botao oc_botao_principal" id="btn_resolver">Marcar como resolvida</button>
-                </div>
-                <p class="oc_feedback" id="feedback_acao" role="status"></p>
             </aside>
         </section>
     </main>
