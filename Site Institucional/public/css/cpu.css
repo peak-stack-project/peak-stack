@@ -472,3 +472,35 @@
     opacity: 0.6;
     cursor: default;
 }
+
+.topo_dashboard {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+        "info acoes"
+        "lista lista";
+    gap: 10px 16px;
+    margin-bottom: 0;
+}
+
+.topo_info {
+    grid-area: info;
+}
+
+.servidores_barra {
+    display: contents;
+}
+
+.servidores_topo {
+    grid-area: acoes;
+    align-self: start;
+    width: auto;
+}
+
+.lista_servidores {
+    grid-area: lista;
+    justify-content: flex-start;
+    transform: none;
+    width: 100%;
+    padding: 10px 10px 12px;
+}

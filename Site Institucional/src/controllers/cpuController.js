@@ -127,6 +127,7 @@ function buscarRankingCpuElevada(req, res) {
 function buscarMediasPorHora(req, res) {
     var fkEmpresa = Number(req.params.fkEmpresa);
     var idMaquina = Number(req.params.idMaquina);
+    
 
     if (!idValido(fkEmpresa)) {
         return res.status(400).send("fkEmpresa inválido!");
@@ -141,7 +142,8 @@ function buscarMediasPorHora(req, res) {
                 return {
                     dia: linha.dia,
                     hora: Number(linha.hora),
-                    media_cpu: Number(linha.media_cpu)
+                    media_cpu: Number(linha.media_cpu),
+                    desvio_hora: Number(linha.desvio_hora)
                 };
             });
 
