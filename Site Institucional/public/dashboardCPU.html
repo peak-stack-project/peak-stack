@@ -737,21 +737,21 @@
     function formatarFaixaPeriodo(p) {
         return `${rotuloHora(p.inicio).replace('h', 'h00')} - ${rotuloHora(p.fim).replace('h', 'h00')}`;
     }
-  async function avaliarServidor(maquina) {
-    try {
-        const resposta = await fetch(`/cpu/previsao/${fkEmpresa}/${maquina.id}`);
-        if (!resposta.ok) throw new Error('Erro ' + resposta.status);
-        const linhas = await resposta.json();
+    async function avaliarServidor(maquina) {
+        try {
+            const resposta = await fetch(`/cpu/previsao/${fkEmpresa}/${maquina.id}`);
+            if (!resposta.ok) throw new Error('Erro ' + resposta.status);
+            const linhas = await resposta.json();
 
-        if (linhas.length === 0) return { ...maquina, risco: null };
+            if (linhas.length === 0) return { ...maquina, risco: null };
 
-        const proximaHora = calcularPeriodosPrevistos(linhas).find(p => p.idx === 0);
-        return { ...maquina, risco: proximaHora || null };
-    } catch (erro) {
-        console.error('Falha ao avaliar o servidor ' + maquina.id + ':', erro);
-        return { ...maquina, risco: null };
+            const proximaHora = calcularPeriodosPrevistos(linhas).find(p => p.idx === 0);
+            return { ...maquina, risco: proximaHora || null };
+        } catch (erro) {
+            console.error('Falha ao avaliar o servidor ' + maquina.id + ':', erro);
+            return { ...maquina, risco: null };
+        }
     }
-}
 
     function desenharServidores() {
         const caixa = document.getElementById('listaServidores');
@@ -772,7 +772,7 @@
                 const faixa = formatarFaixaPeriodo(s.risco);
                 const maximo = Math.round(s.risco.maximo);
                 info = `${faixa} · ${maximo}%`;
-               dica = `${ROTULO_NIVEL[nivel]}: pode chegar a ${maximo}% na próxima hora (${faixa})`;
+                dica = `${ROTULO_NIVEL[nivel]}: pode chegar a ${maximo}% na próxima hora (${faixa})`;
             }
 
             return `
@@ -822,14 +822,14 @@
                 maquinas.map((m) => avaliarServidor({ id: m.id, nome: m.nome }))
             );
 
-           servidores.sort((a, b) => {
-    if (!a.risco && !b.risco) return a.nome.localeCompare(b.nome);
-    if (!a.risco) return 1;
-    if (!b.risco) return -1;
-    return (b.risco.maximo - a.risco.maximo)
-        || (b.risco.previsto - a.risco.previsto)
-        || a.nome.localeCompare(b.nome);
-});
+            servidores.sort((a, b) => {
+                if (!a.risco && !b.risco) return a.nome.localeCompare(b.nome);
+                if (!a.risco) return 1;
+                if (!b.risco) return -1;
+                return (b.risco.maximo - a.risco.maximo)
+                    || (b.risco.previsto - a.risco.previsto)
+                    || a.nome.localeCompare(b.nome);
+            });
 
             idMaquina = servidores[0].id;
             desenharServidores();
@@ -862,8 +862,10 @@
             if (resposta.ok) {
                 btn.textContent = 'Enviado! Pode enviar novamente';
             } else {
-                btn.textContent = 'Erro ao enviar. Tentar novamente';
-                console.error('Erro ao enviar relatório:', json.detalhe);
+                btn.textContent = resposta.status === 404
+                    ? 'Sem máquinas com CPU ativa'
+                    : 'Erro ao enviar. Tentar novamente';
+                console.error('Erro ao enviar relatório:', json.mensagem);
             }
         } catch (erro) {
             btn.textContent = 'Erro ao enviar. Tentar novamente';
