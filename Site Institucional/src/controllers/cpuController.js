@@ -1,4 +1,5 @@
 var cpuModel = require("../models/cpuModel");
+var fs = require("fs");
 
 function idValido(valor) {
     return Number.isInteger(valor) && valor > 0;
@@ -162,20 +163,35 @@ function enviarRelatorio(req, res) {
     var fkEmpresa = Number(req.params.fkEmpresa);
 
     if (!idValido(fkEmpresa)) {
-        return res.status(400).json({ detalhe: "fkEmpresa inválido!" });
+        return res.status(400).json({ mensagem: "O fkEmpresa está indefinido ou é inválido!" });
     }
-     var script = path.join(__dirname, "../../Python/relatorio_cpu.py");
-    var python = process.platform === "win32" ? "python" : "python3";
 
-    execFile(python, [script, "--empresa", String(fkEmpresa)], { timeout: 120000 }, function (erro, stdout, stderr) {
-        if (erro) {
-            console.log("Erro ao gerar o relatório de CPU: ", stderr || erro.message);
-            return res.status(500).json({ detalhe: stderr || erro.message });
-        }
+    var pastaPython = path.join(__dirname, "../../../Python");
+    var script = path.join(pastaPython, "relatorio_cpu.py");
+    var candidatos = [
+        path.join(pastaPython, "venv/Scripts/python.exe"),
+        path.join(pastaPython, "venv/bin/python3"),
+        path.join(pastaPython, "venv/bin/python")
+    ];
+    var python = candidatos.find(function (p) { return fs.existsSync(p); }) ||
+        (process.platform === "win32" ? "python" : "python3");
 
-        console.log(stdout);
-        res.status(200).json({ ok: true });
-    });
+    execFile(python, [script, "--empresa", String(fkEmpresa)],
+        { env: { ...process.env, PYTHONIOENCODING: "utf-8" }, timeout: 120000 },
+        function (erro, stdout, stderr) {
+            if (erro) {
+                console.log("Erro ao gerar/enviar o relatório de CPU:", stderr || erro.message);
+                var semMaquinas = erro.code === 2;
+                return res.status(semMaquinas ? 404 : 500).json({
+                    mensagem: semMaquinas
+                        ? "Nenhuma máquina com CPU ativa para gerar o relatório."
+                        : "Não foi possível enviar o relatório para o Slack."
+                });
+            }
+
+            console.log(stdout);
+            res.status(200).json({ mensagem: "Relatório enviado para o Slack!" });
+        });
 }
 
 module.exports = {
